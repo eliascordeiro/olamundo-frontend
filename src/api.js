@@ -79,6 +79,11 @@ export const getProducts = (storeId, { page = 0, size = 20, signal } = {}) =>
   request(`/api/stores/${encodeURIComponent(storeId)}/products?page=${page}&size=${size}`, { signal })
 export const createProduct = (storeId, product) =>
   post(`/api/stores/${encodeURIComponent(storeId)}/products`, product)
+const productPath = (storeId, productId) =>
+  `/api/stores/${encodeURIComponent(storeId)}/products/${encodeURIComponent(productId)}`
+export const updateProduct = (storeId, productId, changes) => post(productPath(storeId, productId), changes)
+export const getPriceHistory = (storeId, productId, { signal } = {}) =>
+  request(`${productPath(storeId, productId)}/price-history`, { signal })
 
 const stockPath = (storeId, productId) =>
   `/api/stores/${encodeURIComponent(storeId)}/products/${encodeURIComponent(productId)}/stock`

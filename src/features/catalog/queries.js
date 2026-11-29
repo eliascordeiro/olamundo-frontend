@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createProduct, createStore, getProducts, getStore, getStores } from '../../api'
+import { createProduct, createStore, getPriceHistory, getProducts, getStore, getStores, updateProduct } from '../../api'
 import { sessionKey } from '../../queries'
 
 const storesKey = (userId) => ['stores', userId]
 const storeKey = (userId, storeId) => ['store', userId, storeId]
 const productsKey = (userId, storeId) => ['products', userId, storeId]
+const priceHistoryKey = (userId, storeId, productId) => ['price-history', userId, storeId, productId]
 
 function isCurrentUser(client, userId) {
   return Boolean(userId) && client.getQueryData(sessionKey)?.id === userId
@@ -53,5 +54,26 @@ export function useCreateProduct(userId, storeId) {
   return useMutation({
     mutationFn: (product) => createProduct(storeId, product),
     onSuccess: () => client.invalidateQueries({ queryKey: productsKey(userId, storeId) }),
+  })
+}
+
+export function useUpdateProduct(userId, storeId, productId) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (changes) => updateProduct(storeId, productId, changes),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: productsKey(userId, storeId) }),
+      client.invalidateQueries({ queryKey: priceHistoryKey(userId, storeId, productId) }),
+    ]),
+  })
+}
+
+export function usePriceHistory(userId, storeId, productId) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: priceHistoryKey(userId, storeId, productId),
+    queryFn: ({ signal }) => getPriceHistory(storeId, productId, { signal }),
+    enabled: () => Boolean(productId) && isCurrentUser(client, userId),
+    staleTime: 0,
   })
 }

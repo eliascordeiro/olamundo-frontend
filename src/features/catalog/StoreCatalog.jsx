@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useCreateProduct, useCreateStore, useProducts, useStore, useStores } from './queries'
+import { useCreateProduct, useCreateStore, usePriceHistory, useProducts, useStore, useStores, useUpdateProduct } from './queries'
+import { useProductGroups } from '../groups/queries'
 import StockPanel from '../inventory/StockPanel'
 import QueryError from '../../components/QueryError'
 import Modal from '../../components/Modal'
@@ -17,13 +18,38 @@ import './catalog.css'
 
 const roleNames = { OWNER: 'Proprietário', MANAGER: 'Gerente', STAFF: 'Colaborador' }
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-const emptyProduct = { name: '', sku: '', description: '', price: '' }
+const emptyProduct = { name: '', sku: '', description: '', price: '', cost: '', ncm: '', cfop: '', groupId: '', subgroupId: '' }
+const decimalText = value => value === null || value === undefined ? '' : Number(value).toFixed(2).replace('.', ',')
+const fromProduct = product => ({
+  name: product.name, sku: product.sku, description: product.description ?? '', price: decimalText(product.price),
+  cost: decimalText(product.cost), ncm: product.ncm ?? '', cfop: product.cfop ?? '',
+  groupId: product.groupId ?? '', subgroupId: product.subgroupId ?? '',
+})
+const MONEY_PATTERN = /^\d{1,10}(?:\.\d{1,2})?$/
 
-function ProductForm({ userId, storeId, onCreated }) {
-  const mutation = useCreateProduct(userId, storeId)
-  const [values, setValues] = useState(emptyProduct)
+function PriceHistory({ userId, storeId, productId }) {
+  const history = usePriceHistory(userId, storeId, productId)
+  if (history.isPending) return <p role="status">Carregando histórico de preços...</p>
+  if (history.isError) return <QueryError query={history} label="Não foi possível carregar o histórico de preços" />
+  if (history.data.length === 0) return <p className="catalog-hint">Sem alterações de preço ou custo.</p>
+  return <ul className="price-history" aria-label="Histórico de preços">{history.data.map(change =>
+    <li key={`${change.changedAt}-${change.newPrice}`}>
+      <time dateTime={change.changedAt}>{new Date(change.changedAt).toLocaleString('pt-BR')}</time>
+      <span>Preço {money.format(change.oldPrice)} → {money.format(change.newPrice)}</span>
+      {(change.oldCost !== null || change.newCost !== null) && <span>Custo {change.oldCost === null ? '—' : money.format(change.oldCost)} → {change.newCost === null ? '—' : money.format(change.newCost)}</span>}
+    </li>)}</ul>
+}
+
+function ProductForm({ userId, storeId, product = null, onSaved }) {
+  const creation = useCreateProduct(userId, storeId)
+  const edition = useUpdateProduct(userId, storeId, product?.id)
+  const mutation = product ? edition : creation
+  const groups = useProductGroups(userId, storeId)
+  const initial = product ? fromProduct(product) : emptyProduct
+  const [values, setValues] = useState(initial)
   const [error, setError] = useState('')
-  useUnsavedGuard(JSON.stringify(values) !== JSON.stringify(emptyProduct))
+  useUnsavedGuard(JSON.stringify(values) !== JSON.stringify(initial))
+  const subgroups = groups.data?.find(group => group.id === values.groupId)?.subgroups ?? []
 
   function field(name) {
     return {
@@ -36,40 +62,72 @@ function ProductForm({ userId, storeId, onCreated }) {
     event.preventDefault()
     setError('')
     const price = values.price.trim().replace(',', '.')
-    if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(price)) {
+    const cost = values.cost.trim().replace(',', '.')
+    if (!MONEY_PATTERN.test(price)) {
       setError('Informe um preço de 0 a 9.999.999.999,99, sem separador de milhar e com até duas casas decimais.')
       return
     }
+    if (cost && !MONEY_PATTERN.test(cost)) {
+      setError('Informe o custo sem separador de milhar e com até duas casas decimais.')
+      return
+    }
+    // Preserve decimal text; monetary calculations belong to the backend.
+    const data = {
+      name: values.name.trim(),
+      description: values.description.trim(),
+      price,
+      cost: cost || null,
+      ncm: values.ncm.trim() || null,
+      cfop: values.cfop.trim() || null,
+      groupId: values.groupId || null,
+      subgroupId: values.groupId && values.subgroupId ? values.subgroupId : null,
+    }
     try {
-      await mutation.mutateAsync({
-        name: values.name.trim(),
-        sku: values.sku.trim().toUpperCase(),
-        description: values.description.trim(),
-        // Preserve decimal text; monetary calculations belong to the backend.
-        price,
-      })
-      setValues(emptyProduct)
-      onCreated()
+      const saved = product
+        ? await edition.mutateAsync({ ...data, version: product.version })
+        : await creation.mutateAsync({ ...data, sku: values.sku.trim().toUpperCase() })
+      if (!product) setValues(emptyProduct)
+      onSaved(saved)
     } catch (err) {
       setError(err.message)
     }
   }
 
-  return <form id="product-create" className="product-form" onSubmit={submit} aria-label="Cadastrar produto">
+  return <form id={product ? 'product-edit' : 'product-create'} className="product-form" onSubmit={submit}
+    aria-label={product ? 'Editar produto' : 'Cadastrar produto'}>
     <fieldset disabled={mutation.isPending}>
       <div className="product-fields">
         <label>Nome do produto<input required minLength={2} maxLength={120} {...field('name')} /></label>
         <label>SKU<input required maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}"
           title="Letras, números, ponto, hífen ou sublinhado, começando por letra ou número."
-          autoCapitalize="characters" {...field('sku')} /></label>
+          autoCapitalize="characters" readOnly={Boolean(product)} aria-describedby={product ? 'sku-help' : undefined}
+          {...field('sku')} /></label>
         <label>Preço (R$)<input required inputMode="decimal" maxLength={13} placeholder="Ex.: 19,90"
           aria-describedby="price-help" {...field('price')} /></label>
+        <label>Custo (R$)<input inputMode="decimal" maxLength={13} placeholder="Opcional" {...field('cost')} /></label>
+        <label>NCM<input inputMode="numeric" maxLength={10} placeholder="Ex.: 9403.60.00"
+          pattern="\d{4}\.?\d{2}\.?\d{2}" title="8 dígitos, com ou sem pontos." {...field('ncm')} /></label>
+        <label>CFOP<input inputMode="numeric" maxLength={5} placeholder="Ex.: 5102"
+          pattern="[1-7]\.?\d{3}" title="4 dígitos iniciando de 1 a 7." {...field('cfop')} /></label>
+        <label>Grupo<select value={values.groupId} disabled={!groups.data}
+          onChange={event => setValues(previous => ({ ...previous, groupId: event.target.value, subgroupId: '' }))}>
+          <option value="">Sem grupo</option>
+          {groups.data?.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </select></label>
+        <label>Subgrupo<select disabled={!values.groupId || subgroups.length === 0} {...field('subgroupId')}>
+          <option value="">Sem subgrupo</option>
+          {subgroups.map(subgroup => <option key={subgroup.id} value={subgroup.id}>{subgroup.name}</option>)}
+        </select></label>
       </div>
-      <p id="price-help" className="catalog-hint">Valores em reais, com até duas casas decimais. Estoque é movimentado separadamente; sem cobrança.</p>
+      {product && <p id="sku-help" className="catalog-hint">O SKU não pode ser alterado; pedidos e estoque o referenciam.</p>}
+      <p id="price-help" className="catalog-hint">Valores em reais, com até duas casas decimais. O custo é visível apenas para proprietários e gerentes.</p>
+      {groups.isError && <p className="catalog-hint" role="status">Grupos indisponíveis no momento; o produto pode ser salvo sem grupo.</p>}
       <label>Descrição<textarea maxLength={2000} rows={3} {...field('description')} /></label>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <button className="primary-button" type="submit">
-        {mutation.isPending ? 'Cadastrando produto...' : 'Cadastrar produto'}
+        {product
+          ? (mutation.isPending ? 'Salvando produto...' : 'Salvar alterações')
+          : (mutation.isPending ? 'Cadastrando produto...' : 'Cadastrar produto')}
       </button>
     </fieldset>
   </form>
@@ -79,6 +137,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   const [page, setPage] = useState(0)
   const [stockProduct, setStockProduct] = useState(null)
   const [creatingProduct, setCreatingProduct] = useState(false)
+  const [editingProduct, setEditingProduct] = useState(null)
   const notify = useToast()
   const [selectedOrderId, setSelectedOrderId] = useState('')
   const [orderError, setOrderError] = useState('')
@@ -134,7 +193,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
       <ul className="product-list" aria-label={label}>{visibleProducts.map((product) =>
       <li key={product.id}>
         <span className="product-tile-icon" aria-hidden="true"><Icon name="products" size={24} /></span>
-        <div className="product-info"><h3>{product.name}</h3><span className="catalog-hint">SKU: {product.sku}{product.groupName ? ` · ${product.groupName}${product.subgroupName ? ` / ${product.subgroupName}` : ''}` : ''}</span>
+        <div className="product-info"><h3>{product.name}</h3><span className="catalog-hint">SKU: {product.sku}{product.ncm ? ` · NCM ${product.ncm}` : ''}{product.groupName ? ` · ${product.groupName}${product.subgroupName ? ` / ${product.subgroupName}` : ''}` : ''}</span>
           {product.description && <p>{product.description}</p>}</div>
         {action(product)}
       </li>)}</ul>
@@ -159,6 +218,8 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
       <div className="product-actions"><strong>{money.format(product.price)}</strong>
         <button type="button" className="secondary-button" aria-label={`Ver estoque de ${product.name}`}
           onClick={() => showStock(product)}>Estoque</button>
+        {canCreate && <button type="button" className="secondary-button" aria-label={`Editar ${product.name}`}
+          onClick={() => setEditingProduct(product)}>Editar</button>}
         {canCreate && <button type="button" className="secondary-button"
           aria-label={`Adicionar ${product.name} ao pedido`}
           disabled={creation.sending || Boolean(creation.pendingOperation)}
@@ -166,10 +227,17 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
     {orderError && <div className="alert alert-error" role="alert">{orderError}</div>}
     {products.data && pagination('catálogo')}
     {creatingProduct && <Modal title="Novo produto" onClose={() => setCreatingProduct(false)}>
-      <ProductForm userId={userId} storeId={store.id} onCreated={() => {
+      <ProductForm userId={userId} storeId={store.id} onSaved={() => {
         setCreatingProduct(false)
         notify('Produto cadastrado com sucesso.')
       }} /></Modal>}
+    {editingProduct && <Modal title={`Editar — ${editingProduct.name}`} onClose={() => setEditingProduct(null)}>
+      <ProductForm key={editingProduct.id} userId={userId} storeId={store.id} product={editingProduct} onSaved={() => {
+        setEditingProduct(null)
+        notify('Produto atualizado com sucesso.')
+      }} />
+      <h3>Histórico de preços</h3>
+      <PriceHistory userId={userId} storeId={store.id} productId={editingProduct.id} /></Modal>}
   </section>
 
   if (section === 'inventory') return <section className="inventory-workspace" aria-label={`Estoque de ${store.name}`}>

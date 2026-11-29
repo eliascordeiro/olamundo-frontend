@@ -13,6 +13,9 @@
 .product-form fieldset { border: 0; padding: 0; min-width: 0; }
 .product-fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
 .product-fields > label { min-width: 0; }
+.price-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.price-history li { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.9rem; }
+.price-history time { color: var(--muted, inherit); }
 .product-form textarea { resize: vertical; }
 .product-form .primary-button { margin-top: 16px; }
 .product-form .alert { margin: 16px 0 0; }

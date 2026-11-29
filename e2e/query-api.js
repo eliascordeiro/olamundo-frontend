@@ -15,6 +15,9 @@ export async function mockQueryApi(page, { user = null } = {}) {
     storeStatus: {},
     productStatus: {},
     createProductStatus: 201,
+    updateProductStatus: 200,
+    priceHistory: {},
+    productGroups: [],
     holdProducts: {},
     stock: {},
     stockHistory: {},
@@ -208,6 +211,34 @@ export async function mockQueryApi(page, { user = null } = {}) {
           return route.abort('failed')
         }
         return respond(200, movement)
+      }
+    }
+    const groupsRoute = path.match(/^\/api\/stores\/([^/]+)\/product-groups$/)
+    if (groupsRoute && method === 'GET') return respond(200, state.productGroups)
+    const productRoute = path.match(/^\/api\/stores\/([^/]+)\/products\/([^/]+)(\/price-history)?$/)
+    if (productRoute) {
+      const [, storeId, productId, isHistory] = productRoute
+      const store = state.stores.find((item) => item.id === storeId)
+      const product = state.products[storeId]?.find((item) => item.id === productId)
+      if (!store || !product) return respond(404, { message: 'Produto nao encontrado.' })
+      if (method === 'GET' && isHistory) return respond(200, state.priceHistory[productId] ?? [])
+      if (method === 'GET') return respond(200, product)
+      if (method === 'POST' && !isHistory) {
+        if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+        if (!['OWNER', 'MANAGER'].includes(store.role)) return respond(403, { message: 'Acesso negado.' })
+        if (state.updateProductStatus !== 200) return respond(state.updateProductStatus, { message: 'Produto alterado em outra operacao.' })
+        const body = request.postDataJSON()
+        if (body.version !== (product.version ?? 0)) return respond(409, { message: 'Produto alterado em outra operacao.' })
+        if (Number(body.price) !== Number(product.price)) {
+          state.priceHistory[productId] ??= []
+          state.priceHistory[productId].unshift({ oldPrice: Number(product.price), newPrice: Number(body.price),
+            oldCost: product.cost ?? null, newCost: body.cost === null ? null : Number(body.cost),
+            changedBy: state.user.id, changedAt: new Date().toISOString() })
+        }
+        const { version, ...changes } = body
+        Object.assign(product, changes, { version: version + 1, price: Number(body.price),
+          cost: body.cost === null ? null : Number(body.cost) })
+        return respond(200, product)
       }
     }
     const storeRoute = path.match(/^\/api\/stores\/([^/]+)(\/products)?$/)

@@ -195,3 +195,46 @@ test('layout movel e estado sem lojas continuam utilizaveis', async ({ page }) =
   await expect(page.getByText('Nenhum produto nesta página.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('edicao envia versao, mantem SKU, grava grupo e mostra historico de preco', async ({ page }) => {
+  const api = await setup(page)
+  api.products[storeA.id][0] = { ...api.products[storeA.id][0], id: 'p-norte', version: 0, cost: 8.5, ncm: null, cfop: null }
+  api.productGroups = [{ id: 'g-1', name: 'SOFAS', subgroups: [{ id: 's-1', name: 'RETRATIL' }] }]
+  await page.goto('/')
+  await selectStore(page, storeA.id)
+  await page.getByRole('button', { name: 'Editar Produto Norte', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('SKU', { exact: true })).toHaveAttribute('readonly', '')
+  await expect(dialog.getByLabel('Preço (R$)', { exact: true })).toHaveValue('19,90')
+  await expect(dialog.getByLabel('Custo (R$)', { exact: true })).toHaveValue('8,50')
+  await expect(dialog.getByText('Sem alterações de preço ou custo.')).toBeVisible()
+  await dialog.getByLabel('Preço (R$)', { exact: true }).fill('21,50')
+  await dialog.getByLabel('NCM', { exact: true }).fill('9401.61.00')
+  await dialog.getByLabel('CFOP', { exact: true }).fill('5102')
+  await dialog.getByRole('combobox', { name: 'Grupo', exact: true }).selectOption('g-1')
+  await dialog.getByRole('combobox', { name: 'Subgrupo', exact: true }).selectOption('s-1')
+  await dialog.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.getByRole('status')).toContainText('Produto atualizado com sucesso.')
+  const writes = api.calls.filter(call => call.path === `/api/stores/${storeA.id}/products/p-norte` && call.method === 'POST')
+  expect(writes).toHaveLength(1)
+  expect(writes[0].body).toMatchObject({ version: 0, price: '21.50', cost: '8.50', ncm: '9401.61.00', cfop: '5102',
+    groupId: 'g-1', subgroupId: 's-1' })
+  expect(writes[0].body.sku).toBeUndefined()
+  expect(writes[0].headers['x-csrf-token']).toBe('test-csrf')
+
+  await page.getByRole('button', { name: 'Editar Produto Norte', exact: true }).click()
+  await expect(page.getByRole('dialog').getByLabel('Histórico de preços')).toContainText('R$ 21,50')
+  api.updateProductStatus = 409
+  await page.getByRole('dialog').getByLabel('Nome do produto', { exact: true }).fill('Nome concorrente')
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.getByRole('alert')).toContainText('alterado em outra operacao')
+  await expect(page.getByRole('dialog').getByLabel('Nome do produto', { exact: true })).toHaveValue('Nome concorrente')
+})
+
+test('colaborador nao ve botao de edicao', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  await selectStore(page, storeB.id)
+  await expect(page.getByRole('heading', { name: 'Produto Sul', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Editar Produto Sul', exact: true })).toHaveCount(0)
+})
