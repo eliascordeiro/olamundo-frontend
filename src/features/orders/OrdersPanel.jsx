@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import Modal from '../../components/Modal'
 import QueryError from '../../components/QueryError'
+import { useStores } from '../catalog/queries'
 import { useCustomers } from '../customers/queries'
 import PaymentsSection from '../payments/PaymentsSection'
 import DeliverySection from '../deliveries/DeliverySection'
@@ -71,6 +72,7 @@ function OrderDetail({ userId, store, orderId }) {
     <ul>{items.map(item => <li key={item.productId}>
       <strong>{item.productName}</strong> · SKU: {item.sku} · {item.quantity} unidades
       <span>Preço unitário: {money(item.unitPrice)}{Number(item.discount) > 0 && ` · Desconto: ${money(item.discount)}`} · Subtotal: {money(item.lineTotal)}</span>
+      {item.exitStoreId && item.exitStoreId !== summary.storeId && <span>Saída do estoque: {item.exitStoreName ?? 'outra loja'}</span>}
     </li>)}</ul>
     {Number(summary.freight) > 0 && <p>Frete: {money(summary.freight)}</p>}
     {Number(summary.discount) > 0 && <p>Descontos nos itens: {money(summary.discount)}</p>}
@@ -142,6 +144,8 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
   const locked = creation.sending || Boolean(creation.pendingOperation)
   const customers = useCustomers(userId, store.id, customerSearch.trim(), 0)
   const salespeople = useSalespeople(userId, store.id, 0)
+  const allStores = useStores(userId)
+  const otherStores = (allStores.data?.pages.flatMap(page => page.content) ?? []).filter(item => item.id !== store.id)
   const customerOptions = customers.data?.content ?? []
   const activeSalespeople = (salespeople.data?.content ?? []).filter(person => person.active)
 
@@ -169,6 +173,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
         items: draft.items.map(item => ({
           productId: item.productId, quantity: item.quantity,
           ...(item.discount?.trim() && { discount: normalizeMoney(item.discount) }),
+          ...(item.exitStoreId && { exitStoreId: item.exitStoreId }),
         })),
       })
       setCustomerId('')
@@ -210,6 +215,12 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
             <label>Desconto em {item.name} (R$)<input inputMode="decimal" maxLength={13} placeholder="Opcional" value={item.discount ?? ''}
               onChange={event => draft.setItems(previous => previous.map(line => line.productId === item.productId
                 ? { ...line, discount: event.target.value } : line))} /></label>
+            {otherStores.length > 0 && <label>Saída do estoque de {item.name}
+              <select value={item.exitStoreId ?? ''} onChange={event => draft.setItems(previous => previous.map(line =>
+                line.productId === item.productId ? { ...line, exitStoreId: event.target.value } : line))}>
+                <option value="">Esta loja</option>
+                {otherStores.map(other => <option key={other.id} value={other.id}>{other.name}</option>)}
+              </select></label>}
             <button type="button" className="secondary-button"
               onClick={() => draft.setItems(previous => previous.filter(line => line.productId !== item.productId))}
               aria-label={`Remover ${item.name} do pedido`}>Remover</button>

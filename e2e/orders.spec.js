@@ -478,3 +478,24 @@ test('frete ou desconto invalido nao envia o pedido', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('duas casas decimais')
   expect(writes(api)).toHaveLength(0)
 })
+
+test('item pode sair do estoque de outra loja e o pedido mostra a loja de saida', async ({ page }) => {
+  const api = await setup(page, 'MANAGER')
+  await add(page)
+  await orders(page)
+  await page.getByRole('combobox', { name: 'Saída do estoque de Produto Norte' }).selectOption({ label: 'Loja Sul' })
+  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
+  await expect(page.getByText('Saída do estoque: Loja Sul')).toBeVisible()
+  expect(writes(api)[0].body.items[0]).toMatchObject({ productId: 'one', exitStoreId: 'south' })
+})
+
+test('sem loja de saida escolhida o item nao envia exitStoreId e a linha nao mostra saida', async ({ page }) => {
+  const api = await setup(page, 'MANAGER')
+  await add(page)
+  await orders(page)
+  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
+  await expect(page.getByText('Saída do estoque:', { exact: false })).toHaveCount(0)
+  expect(writes(api)[0].body.items[0]).not.toHaveProperty('exitStoreId')
+})

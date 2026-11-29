@@ -193,7 +193,8 @@ export async function mockQueryApi(page, { user = null } = {}) {
             const discount = toCents(item.discount)
             return { productId: product.id, productName: product.name, sku: product.sku,
               quantity: Number(item.quantity), unitPrice: decimal(cents), discount: decimal(discount),
-              lineTotal: decimal(cents * BigInt(item.quantity) - discount), unitCost: null }
+              lineTotal: decimal(cents * BigInt(item.quantity) - discount), unitCost: null,
+              exitStoreId: item.exitStoreId ?? storeId, exitStoreName: state.stores.find(candidate => candidate.id === (item.exitStoreId ?? storeId))?.name ?? null }
           })
           const freight = toCents(body.freight)
           const cents = items.reduce((sum, item) => sum + BigInt(item.lineTotal.replace('.', '')), 0n) + freight
