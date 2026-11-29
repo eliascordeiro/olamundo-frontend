@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import Modal from '../../components/Modal'
 import QueryError from '../../components/QueryError'
 import { useCustomers } from '../customers/queries'
+import PaymentsSection from '../payments/PaymentsSection'
 import { useSalespeople } from '../team/queries'
 import { useCancelOrder, useConfirmOrder, useOrder, useOrders } from './queries'
 import './orders.css'
@@ -73,6 +74,7 @@ function OrderDetail({ userId, store, orderId }) {
     {Number(summary.freight) > 0 && <p>Frete: {money(summary.freight)}</p>}
     {Number(summary.discount) > 0 && <p>Descontos nos itens: {money(summary.discount)}</p>}
     <p className="order-total">Total do pedido: <strong>{money(summary.total)}</strong></p>
+    {summary.status !== 'CANCELLED' && <PaymentsSection userId={userId} store={store} order={order.data} />}
     {summary.status === 'CONFIRMED' && <p role="status">
       Estoque baixado. Confirmado em {date.format(new Date(summary.confirmedAt))} por {summary.confirmedBy}.
     </p>}

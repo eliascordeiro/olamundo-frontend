@@ -14,6 +14,7 @@ import TeamPanel from '../team/TeamPanel'
 import CustomersPanel from '../customers/CustomersPanel'
 import SuppliersPanel from '../suppliers/SuppliersPanel'
 import GroupsPanel from '../groups/GroupsPanel'
+import ReceivablesPanel from '../payments/ReceivablesPanel'
 import './catalog.css'
 
 const roleNames = { OWNER: 'Proprietário', MANAGER: 'Gerente', STAFF: 'Colaborador' }
@@ -206,6 +207,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   if (section === 'customers') return <CustomersPanel userId={userId} store={store} />
   if (section === 'suppliers') return <SuppliersPanel userId={userId} store={store} />
   if (section === 'groups') return <GroupsPanel userId={userId} store={store} />
+  if (section === 'receivables') return <ReceivablesPanel userId={userId} store={store} />
 
   if (section === 'catalog') return <section className="product-catalog" aria-label={`Catálogo de ${store.name}`}>
     <div className="catalog-heading">

@@ -105,6 +105,17 @@ export const confirmOrder = (storeId, orderId) =>
 export const cancelOrder = (storeId, orderId, cancellation) =>
   post(`${ordersPath(storeId)}/${encodeURIComponent(orderId)}/cancel`, cancellation)
 
+const paymentsBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
+export const getPaymentMethods = (storeId, { signal } = {}) => request(`${paymentsBase(storeId)}/payment-methods`, { signal })
+export const getOrderPayments = (storeId, orderId, { signal } = {}) =>
+  request(`${paymentsBase(storeId)}/orders/${encodeURIComponent(orderId)}/payments`, { signal })
+export const replaceOrderPayments = (storeId, orderId, payments) =>
+  post(`${paymentsBase(storeId)}/orders/${encodeURIComponent(orderId)}/payments`, { payments })
+export const getReceivables = (storeId, { status = '', page = 0, size = 20, signal } = {}) =>
+  request(`${paymentsBase(storeId)}/receivables?page=${page}&size=${size}${status ? `&status=${encodeURIComponent(status)}` : ''}`, { signal })
+export const payReceivable = (storeId, id, payoff) =>
+  post(`${paymentsBase(storeId)}/receivables/${encodeURIComponent(id)}/pay`, payoff)
+
 const salespeoplePath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/salespeople`
 export const getSalespeople = (storeId, { page = 0, size = 20, signal } = {}) =>
   request(`${salespeoplePath(storeId)}?page=${page}&size=${size}`, { signal })

@@ -39,6 +39,9 @@ export async function mockQueryApi(page, { user = null } = {}) {
     holdOrders: {},
     customers: [],
     salespeople: [],
+    paymentMethods: [],
+    orderPayments: {},
+    receivables: [],
   }
   await page.route('**/api/**', async (route) => {
     const request = route.request()
@@ -70,6 +73,34 @@ export async function mockQueryApi(page, { user = null } = {}) {
       return state.storesStatus === 200
         ? respond(200, snapshot)
         : respond(state.storesStatus, { message: 'Falha ao carregar lojas.' })
+    }
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/payment-methods$/.test(path)) return respond(200, state.paymentMethods)
+    const paymentsRoute = path.match(/^\/api\/stores\/[^/]+\/orders\/([^/]+)\/payments$/)
+    if (paymentsRoute) {
+      const orderId = paymentsRoute[1]
+      if (method === 'GET') return respond(200, state.orderPayments[orderId] ?? [])
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const saved = request.postDataJSON().payments.map(item => {
+        const found = state.paymentMethods.find(candidate => candidate.id === item.methodId)
+        return { id: crypto.randomUUID(), methodId: item.methodId, methodName: found.name, kind: found.kind,
+          amount: item.amount, installments: item.installments, firstDueDate: item.firstDueDate ?? null,
+          proposal: item.proposal ?? null, authorizationCode: item.authorizationCode ?? null }
+      })
+      state.orderPayments[orderId] = saved
+      return respond(200, saved)
+    }
+    const receivablesRoute = path.match(/^\/api\/stores\/[^/]+\/receivables(?:\/([^/]+)\/pay)?$/)
+    if (receivablesRoute) {
+      const [, receivableId] = receivablesRoute
+      if (method === 'GET') {
+        const status = url.searchParams.get('status')
+        return respond(200, slice(state.receivables.filter(item => !status || item.status === status)))
+      }
+      const item = state.receivables.find(candidate => candidate.id === receivableId)
+      if (!item) return respond(404, { message: 'Conta nao encontrada.' })
+      const body = request.postDataJSON()
+      Object.assign(item, { status: 'PAID', paidAmount: body.paidAmount ?? item.amount, version: item.version + 1 })
+      return respond(200, item)
     }
     const orderRoute = path.match(/^\/api\/stores\/([^/]+)\/orders(?:\/([^/]+)(\/confirm|\/cancel)?)?$/)
     const lookupRoute = path.match(/^\/api\/stores\/([^/]+)\/(customers|salespeople)$/)

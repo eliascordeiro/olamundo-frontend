@@ -1,0 +1,100 @@
+import { test, expect } from '@playwright/test'
+import { marina, mockQueryApi } from './query-api'
+
+async function setup(page, role = 'MANAGER') {
+  const api = await mockQueryApi(page, { user: marina })
+  api.stores = [{ id: 'north', name: 'Loja Norte', role }]
+  api.products = { north: [{ id: 'two', name: 'Outro Norte', sku: 'P2', price: '100.00' }] }
+  api.stock = { 'north/two': 10 }
+  api.customers = [{ id: 'c-1', name: 'Maria Cliente' }]
+  api.paymentMethods = [
+    { id: 'm-pix', name: 'PIX', kind: 'IMMEDIATE', maxInstallments: 1, active: true },
+    { id: 'm-carne', name: 'CARNE MURIMEL', kind: 'RECEIVABLE', maxInstallments: 12, active: true },
+    { id: 'm-fin', name: 'CARNE LOSANGO', kind: 'FINANCER', maxInstallments: 12, active: true },
+    { id: 'm-old', name: 'FORMA ANTIGA', kind: 'CARD', maxInstallments: 1, active: false },
+  ]
+  await page.goto('/')
+  await page.getByLabel('Loja ativa').selectOption('north')
+  return api
+}
+
+async function draftOrder(page) {
+  await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
+  await page.getByRole('button', { name: 'Adicionar Outro Norte ao pedido', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Cliente', exact: true }).selectOption('c-1')
+  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
+}
+
+test('rascunho registra pagamentos, mostra saldo e envia vencimento do carne', async ({ page }) => {
+  const api = await setup(page)
+  await draftOrder(page)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Adicionar pagamento', exact: true }).click()
+  await expect(dialog.getByRole('option', { name: 'FORMA ANTIGA' })).toHaveCount(0)
+  await dialog.getByRole('combobox', { name: 'Forma de pagamento 1' }).selectOption('m-pix')
+  await dialog.getByLabel('Valor 1 (R$)').fill('40,00')
+  await expect(dialog.getByText('Falta R$ 60,00.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Adicionar pagamento', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Forma de pagamento 2' }).selectOption('m-carne')
+  await dialog.getByLabel('Valor 2 (R$)').fill('60,00')
+  await dialog.getByLabel('Parcelas 2').fill('3')
+  await dialog.getByLabel('Primeiro vencimento 2').fill('2030-01-15')
+  await expect(dialog.getByText('Fecha com o total.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Salvar pagamentos', exact: true }).click()
+  await expect(dialog.getByText('Pagamentos salvos.', { exact: false })).toBeVisible()
+  const write = api.calls.find(call => call.method === 'POST' && call.path.endsWith('/payments'))
+  expect(write.headers['x-csrf-token']).toBe('test-csrf')
+  expect(write.body.payments).toEqual([
+    { methodId: 'm-pix', amount: '40.00', installments: 1 },
+    { methodId: 'm-carne', amount: '60.00', installments: 3, firstDueDate: '2030-01-15' },
+  ])
+})
+
+test('pagamento invalido ou acima do total nao e enviado e carne exige vencimento', async ({ page }) => {
+  const api = await setup(page)
+  await draftOrder(page)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Adicionar pagamento', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Forma de pagamento 1' }).selectOption('m-carne')
+  await dialog.getByLabel('Valor 1 (R$)').fill('50,00')
+  await dialog.getByRole('button', { name: 'Salvar pagamentos', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('primeiro vencimento')
+  await dialog.getByLabel('Primeiro vencimento 1').fill('2030-01-15')
+  await dialog.getByLabel('Valor 1 (R$)').fill('100,01')
+  await expect(dialog.getByText('Excede em R$ 0,01.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Salvar pagamentos', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('excede o total')
+  await dialog.getByLabel('Valor 1 (R$)').fill('1,001')
+  await dialog.getByRole('button', { name: 'Salvar pagamentos', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('até duas casas decimais')
+  expect(api.calls.filter(call => call.method === 'POST' && call.path.endsWith('/payments'))).toHaveLength(0)
+})
+
+test('contas a receber listam parcelas, destacam vencidas e dao baixa', async ({ page }) => {
+  const api = await setup(page)
+  api.receivables = [
+    { id: 'r-1', customerName: 'Maria Cliente', installment: 1, installments: 2, dueDate: '2020-01-10', amount: '30.00', status: 'OPEN', version: 0 },
+    { id: 'r-2', customerName: 'Maria Cliente', installment: 2, installments: 2, dueDate: '2099-02-10', amount: '30.00', status: 'OPEN', version: 0 },
+  ]
+  await page.getByRole('button', { name: 'Contas a receber', exact: true }).click()
+  await expect(page.getByText('Parcela 1/2 · vence em 10/01/2020')).toBeVisible()
+  await expect(page.getByText('Vencida')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Dar baixa na parcela 1 de Maria Cliente', exact: true }).click()
+  await page.getByLabel('Valor recebido (R$)').fill('31,50')
+  await page.getByRole('button', { name: 'Confirmar recebimento', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Baixa registrada')
+  const write = api.calls.find(call => call.path.endsWith('/receivables/r-1/pay'))
+  expect(write.body).toEqual({ version: 0, paidAmount: '31.50' })
+  await expect(page.getByText('Parcela 1/2', { exact: false })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Situação' }).selectOption('PAID')
+  await expect(page.getByText('recebido R$ 31,50')).toBeVisible()
+})
+
+test('colaborador consulta contas a receber sem botao de baixa', async ({ page }) => {
+  const api = await setup(page, 'STAFF')
+  api.receivables = [{ id: 'r-1', customerName: 'Maria Cliente', installment: 1, installments: 1, dueDate: '2099-02-10', amount: '30.00', status: 'OPEN', version: 0 }]
+  await page.getByRole('button', { name: 'Contas a receber', exact: true }).click()
+  await expect(page.getByText('Parcela 1/1', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Dar baixa/ })).toHaveCount(0)
+})

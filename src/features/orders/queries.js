@@ -63,6 +63,8 @@ export function useOrder(userId, storeId, orderId) {
 function invalidateOrderRelated(client, userId, storeId, order) {
   return Promise.all([
     client.invalidateQueries({ queryKey: ordersKey(userId, storeId) }),
+    client.invalidateQueries({ queryKey: ['receivables', userId, storeId] }),
+    client.invalidateQueries({ queryKey: ['order-payments', userId, storeId] }),
     ...order.items.map(item => client.invalidateQueries({ queryKey: ['stock', userId, storeId, item.productId] })),
   ])
 }

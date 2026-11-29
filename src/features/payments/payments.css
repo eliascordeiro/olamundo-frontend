@@ -1,0 +1,15 @@
+.payments-editor, .payments-readonly { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--b-dfe7df); }
+.payments-editor fieldset { min-width: 0; border: 0; padding: 0; }
+.payment-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; gap: 12px; margin: 12px 0; }
+.payment-row label { font-size: 12px; }
+.payment-row input, .payment-row select { width: 100%; min-width: 0; display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
+.payments-balance { margin: 12px 0; }
+.receivables-panel { overflow-wrap: anywhere; }
+.receivables-filter { display: block; max-width: 260px; margin: 12px 0; font-size: 12px; }
+.receivables-filter select { width: 100%; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
+.receivables-list { list-style: none; padding: 0; margin: 0; }
+.receivable { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--b-dfe7df); }
+.receivable-main { display: grid; gap: 4px; }
+.receivable.overdue .receivable-main span:last-child { color: var(--t-9b3535); font-weight: 600; }
+.receivable-pay { flex-basis: 100%; }
+.receivable-pay input { display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; max-width: 220px; }
