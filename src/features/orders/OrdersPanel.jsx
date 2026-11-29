@@ -1,8 +1,13 @@
 import { useId, useState } from 'react'
 import Modal from '../../components/Modal'
 import QueryError from '../../components/QueryError'
+import { useCustomers } from '../customers/queries'
+import { useSalespeople } from '../team/queries'
 import { useCancelOrder, useConfirmOrder, useOrder, useOrders } from './queries'
 import './orders.css'
+
+const MONEY_PATTERN = /^\d{1,10}(?:\.\d{1,2})?$/
+const normalizeMoney = value => value.trim().replace(',', '.')
 
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const statusName = status => ({ DRAFT: 'Rascunho', CONFIRMED: 'Confirmado', CANCELLED: 'Cancelado' })[status] ?? status
@@ -59,10 +64,14 @@ function OrderDetail({ userId, store, orderId }) {
       onClick={() => { setError(''); order.refresh() }}>Atualizar pedido</button>
     <p>Situação: <strong>{statusName(summary.status)}</strong></p>
     <p>Criado em {date.format(new Date(summary.createdAt))} · Responsável (ID): {summary.createdBy}</p>
+    <p>Cliente: <strong>{summary.customerName ?? 'Consumidor final'}</strong>
+      {summary.salespersonName && <> · Vendedor: <strong>{summary.salespersonName}</strong></>}</p>
     <ul>{items.map(item => <li key={item.productId}>
       <strong>{item.productName}</strong> · SKU: {item.sku} · {item.quantity} unidades
-      <span>Preço unitário: {money(item.unitPrice)} · Subtotal: {money(item.lineTotal)}</span>
+      <span>Preço unitário: {money(item.unitPrice)}{Number(item.discount) > 0 && ` · Desconto: ${money(item.discount)}`} · Subtotal: {money(item.lineTotal)}</span>
     </li>)}</ul>
+    {Number(summary.freight) > 0 && <p>Frete: {money(summary.freight)}</p>}
+    {Number(summary.discount) > 0 && <p>Descontos nos itens: {money(summary.discount)}</p>}
     <p className="order-total">Total do pedido: <strong>{money(summary.total)}</strong></p>
     {summary.status === 'CONFIRMED' && <p role="status">
       Estoque baixado. Confirmado em {date.format(new Date(summary.confirmedAt))} por {summary.confirmedBy}.
@@ -120,38 +129,83 @@ function OrderDetail({ userId, store, orderId }) {
 export default function OrdersPanel({ userId, store, draft, creation, selectedId, onSelectOrder }) {
   const [page, setPage] = useState(0)
   const [error, setError] = useState('')
+  const [customerSearch, setCustomerSearch] = useState('')
+  const [customerId, setCustomerId] = useState('')
+  const [salespersonId, setSalespersonId] = useState('')
+  const [freight, setFreight] = useState('')
   const orders = useOrders(userId, store.id, page)
   const canWrite = store.role === 'OWNER' || store.role === 'MANAGER'
   const locked = creation.sending || Boolean(creation.pendingOperation)
+  const customers = useCustomers(userId, store.id, customerSearch.trim(), 0)
+  const salespeople = useSalespeople(userId, store.id, 0)
+  const customerOptions = customers.data?.content ?? []
+  const activeSalespeople = (salespeople.data?.content ?? []).filter(person => person.active)
 
   async function save(event) {
     event.preventDefault()
     if (creation.sending) return
     setError('')
-    if (!creation.pendingOperation && (draft.items.length === 0 || draft.items.length > 50
-      || draft.items.some(item => !/^[1-9]\d{0,9}$/.test(item.quantity) || Number(item.quantity) > 2147483647))) {
-      setError('Selecione de 1 a 50 produtos e quantidades inteiras de 1 a 2147483647.')
-      return
+    if (!creation.pendingOperation) {
+      if (draft.items.length === 0 || draft.items.length > 50
+        || draft.items.some(item => !/^[1-9]\d{0,9}$/.test(item.quantity) || Number(item.quantity) > 2147483647)) {
+        setError('Selecione de 1 a 50 produtos e quantidades inteiras de 1 a 2147483647.')
+        return
+      }
+      if ((freight.trim() && !MONEY_PATTERN.test(normalizeMoney(freight)))
+        || draft.items.some(item => item.discount?.trim() && !MONEY_PATTERN.test(normalizeMoney(item.discount)))) {
+        setError('Frete e descontos devem ser valores em reais com até duas casas decimais.')
+        return
+      }
     }
     try {
-      const order = await creation.submit({ items: draft.items.map(item => ({ productId: item.productId, quantity: item.quantity })) })
+      const order = await creation.submit({
+        ...(customerId && { customerId }),
+        ...(salespersonId && { salespersonId }),
+        ...(freight.trim() && { freight: normalizeMoney(freight) }),
+        items: draft.items.map(item => ({
+          productId: item.productId, quantity: item.quantity,
+          ...(item.discount?.trim() && { discount: normalizeMoney(item.discount) }),
+        })),
+      })
+      setCustomerId('')
+      setSalespersonId('')
+      setFreight('')
       onSelectOrder(order.summary.id)
     } catch (err) { setError(err.message) }
   }
 
   return <section className="orders-panel" aria-label={`Pedidos de ${store.name}`}>
-    <h3>Pedidos internos — {store.name}</h3>
-    <p className="catalog-hint">Sem pagamento, frete ou cliente. O rascunho guarda os preços atuais do catálogo,
+    <h3>Pedidos e vendas — {store.name}</h3>
+    <p className="catalog-hint">Cliente e vendedor são opcionais (consumidor final). Sem pagamento ou nota fiscal. O rascunho guarda os preços atuais do catálogo,
       mas não reserva estoque. Confira os valores antes de confirmar.</p>
     {canWrite ? <form onSubmit={save} aria-label="Criar pedido">
       <h4>Novo pedido</h4>
       <fieldset disabled={locked}>
+        <div className="order-sale-fields">
+          <label>Buscar cliente<input type="search" maxLength={120} value={customerSearch} placeholder="Nome, CPF/CNPJ ou telefone"
+            onChange={event => setCustomerSearch(event.target.value)} /></label>
+          <label>Cliente<select value={customerId} onChange={event => setCustomerId(event.target.value)}>
+            <option value="">Consumidor final</option>
+            {customerId && !customerOptions.some(customer => customer.id === customerId)
+              && <option value={customerId}>Cliente selecionado</option>}
+            {customerOptions.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+          </select></label>
+          <label>Vendedor<select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
+            <option value="">Sem vendedor</option>
+            {activeSalespeople.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </select></label>
+          <label>Frete (R$)<input inputMode="decimal" maxLength={13} placeholder="Opcional" value={freight}
+            onChange={event => setFreight(event.target.value)} /></label>
+        </div>
         {draft.items.length === 0 ? <p>Adicione produtos pelo catálogo para montar o pedido.</p>
           : draft.items.map(item => <div key={item.productId} className="order-draft-item">
             <span>{item.name} · SKU: {item.sku}</span>
             <label>Quantidade de {item.name}<input required inputMode="numeric" maxLength={10} value={item.quantity}
               onChange={event => draft.setItems(previous => previous.map(line => line.productId === item.productId
                 ? { ...line, quantity: event.target.value } : line))} /></label>
+            <label>Desconto em {item.name} (R$)<input inputMode="decimal" maxLength={13} placeholder="Opcional" value={item.discount ?? ''}
+              onChange={event => draft.setItems(previous => previous.map(line => line.productId === item.productId
+                ? { ...line, discount: event.target.value } : line))} /></label>
             <button type="button" className="secondary-button"
               onClick={() => draft.setItems(previous => previous.filter(line => line.productId !== item.productId))}
               aria-label={`Remover ${item.name} do pedido`}>Remover</button>
@@ -174,7 +228,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
       : orders.isError ? <QueryError query={orders} label="Não foi possível listar os pedidos" />
         : orders.data.content.length === 0 ? <p>Nenhum pedido nesta página.</p>
           : <ul className="orders-list">{orders.data.content.map(order => <li key={order.id}>
-            <span>{statusName(order.status)} · {money(order.total)} · {date.format(new Date(order.createdAt))}</span>
+            <span>{statusName(order.status)} · {money(order.total)}{order.customerName ? ` · ${order.customerName}` : ''} · {date.format(new Date(order.createdAt))}</span>
             <button type="button" className="secondary-button" onClick={() => onSelectOrder(order.id)}
               aria-label={`Ver pedido ${order.id}`}>Ver pedido {order.id}</button>
           </li>)}</ul>}

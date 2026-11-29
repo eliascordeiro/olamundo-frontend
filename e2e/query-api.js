@@ -37,6 +37,8 @@ export async function mockQueryApi(page, { user = null } = {}) {
     dropNextCancelResponse: false,
     holdCancelResponse: null,
     holdOrders: {},
+    customers: [],
+    salespeople: [],
   }
   await page.route('**/api/**', async (route) => {
     const request = route.request()
@@ -70,6 +72,12 @@ export async function mockQueryApi(page, { user = null } = {}) {
         : respond(state.storesStatus, { message: 'Falha ao carregar lojas.' })
     }
     const orderRoute = path.match(/^\/api\/stores\/([^/]+)\/orders(?:\/([^/]+)(\/confirm|\/cancel)?)?$/)
+    const lookupRoute = path.match(/^\/api\/stores\/([^/]+)\/(customers|salespeople)$/)
+    if (lookupRoute && method === 'GET') {
+      const items = lookupRoute[2] === 'customers' ? state.customers : state.salespeople
+      const term = (url.searchParams.get('q') ?? '').toLowerCase()
+      return respond(200, { content: items.filter(item => item.name.toLowerCase().includes(term)), page: 0, size: 20, hasNext: false })
+    }
     if (orderRoute) {
       const [, storeId, orderId, action] = orderRoute
       const store = state.stores.find(item => item.id === storeId)
@@ -96,18 +104,27 @@ export async function mockQueryApi(page, { user = null } = {}) {
           const previous = orders.find(item => item.summary.id === body.requestId)
           if (previous) return respond(200, previous)
           const decimal = cents => `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`
+          const toCents = text => {
+            const parts = String(text ?? '0').split('.')
+            return BigInt(parts[0]) * 100n + BigInt((parts[1] ?? '').padEnd(2, '0'))
+          }
           const items = body.items.map(item => {
             const product = state.products[storeId].find(product => product.id === item.productId)
-            const price = String(product.price).split('.')
-            const cents = BigInt(price[0]) * 100n + BigInt((price[1] ?? '').padEnd(2, '0'))
+            const cents = toCents(product.price)
+            const discount = toCents(item.discount)
             return { productId: product.id, productName: product.name, sku: product.sku,
-              quantity: Number(item.quantity), unitPrice: decimal(cents),
-              lineTotal: decimal(cents * BigInt(item.quantity)) }
+              quantity: Number(item.quantity), unitPrice: decimal(cents), discount: decimal(discount),
+              lineTotal: decimal(cents * BigInt(item.quantity) - discount), unitCost: null }
           })
-          const cents = items.reduce((sum, item) => sum + BigInt(item.lineTotal.replace('.', '')), 0n)
+          const freight = toCents(body.freight)
+          const cents = items.reduce((sum, item) => sum + BigInt(item.lineTotal.replace('.', '')), 0n) + freight
+          const customer = state.customers.find(item => item.id === body.customerId)
+          const seller = state.salespeople.find(item => item.id === body.salespersonId)
           const saved = { summary: { id: body.requestId, storeId, status: 'DRAFT', currency: 'BRL',
             total: decimal(cents), createdBy: state.user.id, createdAt: new Date().toISOString(),
-            confirmedAt: null, confirmedBy: null }, items }
+            confirmedAt: null, confirmedBy: null, customerId: customer?.id ?? null, customerName: customer?.name ?? null,
+            salespersonId: seller?.id ?? null, salespersonName: seller?.name ?? null, freight: decimal(freight),
+            discount: decimal(items.reduce((sum, item) => sum + toCents(item.discount), 0n)) }, items }
           orders.unshift(saved)
           if (state.dropNextOrderResponse) {
             state.dropNextOrderResponse = false

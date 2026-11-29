@@ -446,3 +446,35 @@ test('atualizar pedido apos resposta perdida recupera situacao e estoque sem nov
   expect(cancellations(api)).toHaveLength(1)
   expect(api.stockHistory['north/one']).toHaveLength(2)
 })
+
+test('venda de balcao envia cliente, vendedor, frete e desconto e mostra totais do servidor', async ({ page }) => {
+  const api = await setup(page, 'MANAGER')
+  api.customers = [{ id: 'c-1', name: 'Maria Cliente' }, { id: 'c-2', name: 'Joana Outra' }]
+  api.salespeople = [{ id: 's-1', name: 'Joao Vendedor', active: true }, { id: 's-2', name: 'Inativo', active: false }]
+  await add(page, 'Outro Norte')
+  await orders(page)
+  await page.getByLabel('Quantidade de Outro Norte', { exact: true }).fill('2')
+  await page.getByLabel('Buscar cliente').fill('maria')
+  await page.getByRole('combobox', { name: 'Cliente', exact: true }).selectOption('c-1')
+  await expect(page.getByRole('combobox', { name: 'Vendedor', exact: true }).locator('option', { hasText: 'Inativo' })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Vendedor', exact: true }).selectOption('s-1')
+  await page.getByLabel('Frete (R$)').fill('10,00')
+  await page.getByLabel('Desconto em Outro Norte (R$)').fill('5,80')
+  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
+  await expect(page.getByText('Cliente:', { exact: false }).last()).toContainText('Maria Cliente')
+  await expect(page.getByText('Total do pedido:')).toContainText('R$ 44,00')
+  await expect(page.getByText('Frete: R$ 10,00')).toBeVisible()
+  expect(writes(api)[0].body).toMatchObject({ customerId: 'c-1', salespersonId: 's-1', freight: '10.00',
+    items: [{ productId: 'two', quantity: '2', discount: '5.80' }] })
+})
+
+test('frete ou desconto invalido nao envia o pedido', async ({ page }) => {
+  const api = await setup(page, 'MANAGER')
+  await add(page)
+  await orders(page)
+  await page.getByLabel('Frete (R$)').fill('1,001')
+  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('duas casas decimais')
+  expect(writes(api)).toHaveLength(0)
+})

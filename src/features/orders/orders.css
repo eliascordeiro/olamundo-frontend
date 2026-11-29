@@ -2,7 +2,10 @@
 .orders-panel h4 { margin: 16px 0; }
 .orders-panel fieldset { min-width: 0; border: 0; padding: 0; }
 .orders-panel form > .primary-button { margin-top: 16px; }
-.order-draft-item { display: grid; grid-template-columns: 2fr 1fr auto; align-items: end; gap: 14px; margin: 14px 0; }
+.order-draft-item { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: 14px; margin: 14px 0; }
+.order-sale-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 14px 0; }
+.order-sale-fields label { font-size: 12px; }
+.order-sale-fields input, .order-sale-fields select { width: 100%; min-width: 0; display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
 .order-draft-item span { overflow-wrap: anywhere; }
 .order-draft-item label { font-size: 12px; }
 .order-draft-item input { width: 100%; min-width: 0; display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
