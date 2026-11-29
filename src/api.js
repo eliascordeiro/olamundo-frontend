@@ -116,6 +116,17 @@ export const getReceivables = (storeId, { status = '', page = 0, size = 20, sign
 export const payReceivable = (storeId, id, payoff) =>
   post(`${paymentsBase(storeId)}/receivables/${encodeURIComponent(id)}/pay`, payoff)
 
+const deliveryBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
+const orderDeliveryPath = (storeId, orderId) => `${deliveryBase(storeId)}/orders/${encodeURIComponent(orderId)}/delivery`
+export const getAssemblers = (storeId, { signal } = {}) => request(`${deliveryBase(storeId)}/assemblers`, { signal })
+export const getDeliveries = (storeId, { status = '', page = 0, size = 20, signal } = {}) =>
+  request(`${deliveryBase(storeId)}/deliveries?page=${page}&size=${size}${status ? `&status=${encodeURIComponent(status)}` : ''}`, { signal })
+export const getOrderDelivery = (storeId, orderId, { signal } = {}) => request(orderDeliveryPath(storeId, orderId), { signal })
+export const scheduleDelivery = (storeId, orderId, delivery) => post(orderDeliveryPath(storeId, orderId), delivery)
+export const updateDelivery = (storeId, orderId, delivery) => post(`${orderDeliveryPath(storeId, orderId)}/update`, delivery)
+export const deliverDelivery = (storeId, orderId, version) => post(`${orderDeliveryPath(storeId, orderId)}/deliver`, { version })
+export const assembleDelivery = (storeId, orderId, version) => post(`${orderDeliveryPath(storeId, orderId)}/assemble`, { version })
+
 const salespeoplePath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/salespeople`
 export const getSalespeople = (storeId, { page = 0, size = 20, signal } = {}) =>
   request(`${salespeoplePath(storeId)}?page=${page}&size=${size}`, { signal })

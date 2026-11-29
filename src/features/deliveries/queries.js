@@ -1,0 +1,57 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, assembleDelivery, deliverDelivery, getAssemblers, getDeliveries, getOrderDelivery, scheduleDelivery, updateDelivery } from '../../api'
+import { sessionKey } from '../../queries'
+
+const currentUser = (client, userId) => Boolean(userId) && client.getQueryData(sessionKey)?.id === userId
+const deliveriesKey = (userId, storeId) => ['deliveries', userId, storeId]
+const orderDeliveryKey = (userId, storeId, orderId) => ['order-delivery', userId, storeId, orderId]
+
+export function useAssemblers(userId, storeId) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['assemblers', userId, storeId],
+    queryFn: ({ signal }) => getAssemblers(storeId, { signal }),
+    enabled: () => currentUser(client, userId),
+    staleTime: 0,
+  })
+}
+
+// 404 significa apenas que o pedido ainda nao tem entrega agendada.
+export function useOrderDelivery(userId, storeId, orderId) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: orderDeliveryKey(userId, storeId, orderId),
+    queryFn: async ({ signal }) => {
+      try { return await getOrderDelivery(storeId, orderId, { signal }) }
+      catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error }
+    },
+    enabled: () => Boolean(orderId) && currentUser(client, userId),
+    staleTime: 0,
+  })
+}
+
+export function useDeliveries(userId, storeId, status, page) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: [...deliveriesKey(userId, storeId), { status, page, size: 20 }],
+    queryFn: ({ signal }) => getDeliveries(storeId, { status, page, signal }),
+    enabled: () => currentUser(client, userId),
+    staleTime: 0,
+  })
+}
+
+export function useDeliveryAction(userId, storeId) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ action, orderId, version, body }) => {
+      if (action === 'schedule') return scheduleDelivery(storeId, orderId, body)
+      if (action === 'update') return updateDelivery(storeId, orderId, { ...body, version })
+      if (action === 'deliver') return deliverDelivery(storeId, orderId, version)
+      return assembleDelivery(storeId, orderId, version)
+    },
+    onSuccess: (delivery) => {
+      client.setQueryData(orderDeliveryKey(userId, storeId, delivery.orderId), delivery)
+      return client.invalidateQueries({ queryKey: deliveriesKey(userId, storeId) })
+    },
+  })
+}

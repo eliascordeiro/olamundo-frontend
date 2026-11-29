@@ -42,6 +42,9 @@ export async function mockQueryApi(page, { user = null } = {}) {
     paymentMethods: [],
     orderPayments: {},
     receivables: [],
+    assemblers: [],
+    addresses: [],
+    orderDeliveries: {},
   }
   await page.route('**/api/**', async (route) => {
     const request = route.request()
@@ -101,6 +104,36 @@ export async function mockQueryApi(page, { user = null } = {}) {
       const body = request.postDataJSON()
       Object.assign(item, { status: 'PAID', paidAmount: body.paidAmount ?? item.amount, version: item.version + 1 })
       return respond(200, item)
+    }
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/assemblers$/.test(path)) return respond(200, state.assemblers)
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/customers\/[^/]+\/delivery-addresses$/.test(path)) return respond(200, state.addresses)
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/deliveries$/.test(path)) {
+      const status = url.searchParams.get('status')
+      return respond(200, slice(Object.values(state.orderDeliveries).filter(item => !status || item.status === status)))
+    }
+    const deliveryRoute = path.match(/^\/api\/stores\/([^/]+)\/orders\/([^/]+)\/delivery(?:\/(update|deliver|assemble))?$/)
+    if (deliveryRoute) {
+      const [, storeId, orderId, step] = deliveryRoute
+      const current = state.orderDeliveries[orderId]
+      if (method === 'GET') return current ? respond(200, current) : respond(404, { message: 'Entrega nao encontrada.' })
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      const assembler = state.assemblers.find(item => item.id === body.assemblerId)
+      const address = state.addresses.find(item => item.id === body.addressId)
+      if (!step || step === 'update') {
+        if (step === 'update' && (!current || body.version !== current.version)) return respond(409, { message: 'Entrega alterada em outra operacao.' })
+        const saved = { orderId, storeId, status: 'SCHEDULED', scheduledDate: body.scheduledDate, notes: body.notes ?? null,
+          street: address?.street ?? null, number: address?.number ?? null, city: address?.city ?? null,
+          assemblyStatus: body.assemblyRequired ? 'PENDING' : 'NONE', assemblyDate: body.assemblyDate ?? null,
+          assemblerId: assembler?.id ?? null, assemblerName: assembler?.name ?? null, version: current ? current.version + 1 : 0,
+          customerName: state.customers[0]?.name ?? null, orderTotal: '100.00' }
+        state.orderDeliveries[orderId] = saved
+        return respond(200, saved)
+      }
+      if (!current) return respond(404, { message: 'Entrega nao encontrada.' })
+      if (step === 'deliver') Object.assign(current, { status: 'DELIVERED', version: current.version + 1 })
+      if (step === 'assemble') Object.assign(current, { assemblyStatus: 'DONE', version: current.version + 1 })
+      return respond(200, current)
     }
     const orderRoute = path.match(/^\/api\/stores\/([^/]+)\/orders(?:\/([^/]+)(\/confirm|\/cancel)?)?$/)
     const lookupRoute = path.match(/^\/api\/stores\/([^/]+)\/(customers|salespeople)$/)

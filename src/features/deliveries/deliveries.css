@@ -1,0 +1,12 @@
+.delivery-section { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--b-dfe7df); }
+.delivery-form fieldset { min-width: 0; border: 0; padding: 0; }
+.delivery-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 12px 0; align-items: end; }
+.delivery-fields label, .delivery-form > fieldset > label { font-size: 12px; display: block; }
+.delivery-fields input:not([type="checkbox"]), .delivery-fields select, .delivery-form textarea { width: 100%; min-width: 0; display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
+.delivery-check { display: flex; align-items: center; gap: 8px; }
+.deliveries-panel { overflow-wrap: anywhere; }
+.deliveries-filter { display: block; max-width: 260px; margin: 12px 0; font-size: 12px; }
+.deliveries-filter select { width: 100%; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
+.deliveries-list { list-style: none; padding: 0; margin: 0; }
+.delivery-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--b-dfe7df); }
+.delivery-main { display: grid; gap: 4px; }
