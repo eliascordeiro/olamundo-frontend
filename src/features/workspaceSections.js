@@ -6,6 +6,7 @@ const workspaceSections = [
   { id: 'orders', label: 'Pedidos internos', icon: 'orders' },
   { id: 'deliveries', label: 'Entregas', icon: 'truck' },
   { id: 'receivables', label: 'Contas a receber', icon: 'orders' },
+  { id: 'reports', label: 'Relatórios', icon: 'orders' },
   { id: 'customers', label: 'Clientes', icon: 'user' },
   { id: 'suppliers', label: 'Fornecedores', icon: 'truck' },
   { id: 'groups', label: 'Grupos de produtos', icon: 'tag' },

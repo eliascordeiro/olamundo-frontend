@@ -45,6 +45,8 @@ export async function mockQueryApi(page, { user = null } = {}) {
     assemblers: [],
     addresses: [],
     orderDeliveries: {},
+    reports: {},
+    commissionRates: [],
   }
   await page.route('**/api/**', async (route) => {
     const request = route.request()
@@ -134,6 +136,19 @@ export async function mockQueryApi(page, { user = null } = {}) {
       if (step === 'deliver') Object.assign(current, { status: 'DELIVERED', version: current.version + 1 })
       if (step === 'assemble') Object.assign(current, { assemblyStatus: 'DONE', version: current.version + 1 })
       return respond(200, current)
+    }
+    const reportRoute = path.match(/^\/api\/stores\/[^/]+\/reports\/([^/]+)$/)
+    if (reportRoute && method === 'GET') return respond(200, state.reports[reportRoute[1]] ?? [])
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/commission-rates$/.test(path)) return respond(200, state.commissionRates)
+    const rateRoute = path.match(/^\/api\/stores\/[^/]+\/commission-rates\/([^/]+)$/)
+    if (rateRoute && method === 'POST') {
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const rate = state.commissionRates.find(item => item.groupId === rateRoute[1])
+      if (!rate) return respond(404, { message: 'Grupo nao encontrado.' })
+      const { commission } = request.postDataJSON()
+      rate.storeRate = commission
+      rate.effectiveRate = commission ?? rate.groupRate
+      return respond(200, state.commissionRates)
     }
     const orderRoute = path.match(/^\/api\/stores\/([^/]+)\/orders(?:\/([^/]+)(\/confirm|\/cancel)?)?$/)
     const lookupRoute = path.match(/^\/api\/stores\/([^/]+)\/(customers|salespeople)$/)
