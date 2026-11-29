@@ -19,6 +19,9 @@ Abra http://localhost:5173. O Vite encaminha `/api` para http://localhost:8081.
 `VITE_API_BASE_URL` deve ficar vazio (padrao) para usar o proxy de mesma origem.
 O arquivo local antigo que apontava para 8080 deve ser removido ou atualizado.
 
+No workspace Murimel, as tarefas do VS Code "Nexo: validar backend com JDK 21" e
+"Nexo: frontend local" sobem backend (8081) e frontend (5173) juntos.
+
 Nao existem credenciais padrao: clique em **Comecar agora** para criar sua conta.
 O cadastro exige nome, e-mail e senha exclusiva de pelo menos 12 caracteres
 e ate 72 bytes UTF-8.
