@@ -1,5 +1,5 @@
 import { skipToken, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { cancelOrder, confirmOrder, createOrder, getOrder, getOrders } from '../../api'
+import { cancelOrder, confirmOrder, createOrder, getOrder, getOrders, getSellers } from '../../api'
 import { sessionKey } from '../../queries'
 import useIdempotentOperation from '../../useIdempotentOperation'
 
@@ -28,6 +28,16 @@ export function useCreateOrder(userId, storeId) {
       client.setQueryData(detailKey(userId, storeId, order.summary.id), order)
       await client.invalidateQueries({ queryKey: ordersKey(userId, storeId) })
     },
+  })
+}
+
+export function useSellers(userId, storeId, enabled) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['sellers', userId, storeId],
+    queryFn: ({ signal }) => getSellers(storeId, { signal }),
+    enabled: () => enabled && currentUser(client, userId),
+    staleTime: 0,
   })
 }
 

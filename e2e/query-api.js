@@ -151,6 +151,9 @@ export async function mockQueryApi(page, { user = null } = {}) {
       return respond(200, state.commissionRates)
     }
     const orderRoute = path.match(/^\/api\/stores\/([^/]+)\/orders(?:\/([^/]+)(\/confirm|\/cancel)?)?$/)
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/sellers$/.test(path)) {
+      return respond(200, state.salespeople.filter(item => item.active).map(item => ({ id: item.id, name: item.name })))
+    }
     const lookupRoute = path.match(/^\/api\/stores\/([^/]+)\/(customers|salespeople)$/)
     if (lookupRoute && method === 'GET') {
       const items = lookupRoute[2] === 'customers' ? state.customers : state.salespeople
@@ -176,7 +179,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
       }
       if (method === 'POST') {
         if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
-        if (!['OWNER', 'MANAGER'].includes(store.role)) return respond(403, { message: 'Acesso negado.' })
+        if (orderId && !['OWNER', 'MANAGER'].includes(store.role)) return respond(403, { message: 'Acesso negado.' })
         if (!orderId) {
           if (state.createOrderStatus !== 200) return respond(state.createOrderStatus, { message: 'Criacao de pedido recusada.' })
           const body = request.postDataJSON()

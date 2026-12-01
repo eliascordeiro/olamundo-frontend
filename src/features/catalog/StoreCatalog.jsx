@@ -203,7 +203,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
     </>
   }
 
-  if (section === 'overview') return <RetailOverview store={store} draftCount={canCreate ? draft.items.length : 0} onSectionChange={onSectionChange} />
+  if (section === 'overview') return <RetailOverview store={store} draftCount={draft.items.length} onSectionChange={onSectionChange} />
   if (section === 'sales') return <SalesPreparation onSectionChange={onSectionChange} />
   if (section === 'team') return <TeamPanel userId={userId} store={store} />
   if (section === 'customers') return <CustomersPanel userId={userId} store={store} />
@@ -226,10 +226,10 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
           onClick={() => showStock(product)}>Estoque</button>
         {canCreate && <button type="button" className="secondary-button" aria-label={`Editar ${product.name}`}
           onClick={() => setEditingProduct(product)}>Editar</button>}
-        {canCreate && <button type="button" className="secondary-button"
+        <button type="button" className="secondary-button"
           aria-label={`Adicionar ${product.name} ao pedido`}
           disabled={creation.sending || Boolean(creation.pendingOperation)}
-          onClick={() => addToOrder(product)}>Adicionar ao pedido</button>}</div>)}
+          onClick={() => addToOrder(product)}>Adicionar ao pedido</button></div>)}
     {orderError && <div className="alert alert-error" role="alert">{orderError}</div>}
     {products.data && pagination('catálogo')}
     {creatingProduct && <Modal title="Novo produto" onClose={() => setCreatingProduct(false)}>

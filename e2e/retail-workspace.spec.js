@@ -77,17 +77,18 @@ test('busca por nome sem acentos e SKU preserva escopo e explica a paginação',
   await expect(page.getByRole('heading', { name: 'Mesa 18', exact: true })).toBeHidden()
 })
 
-test('entrada no varejo não concede permissão comercial ao colaborador', async ({ page }) => {
+test('colaborador no varejo nao cadastra produto, mas pode montar pedidos', async ({ page }) => {
   const api = await setup(page)
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await page.getByLabel('Loja ativa').selectOption('south')
   await page.getByRole('button', { name: 'Consultar produtos', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Fogão 4 bocas', exact: true })).toBeVisible()
   await expect(page.getByRole('form', { name: 'Cadastrar produto', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Adicionar Fogão 4 bocas ao pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Editar Fogão 4 bocas', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Adicionar Fogão 4 bocas ao pedido', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Visão geral', exact: true }).click()
   await page.getByRole('button', { name: 'Acompanhar pedidos', exact: true }).click()
-  await expect(page.getByRole('form', { name: 'Criar pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('form', { name: 'Criar pedido', exact: true })).toBeVisible()
   expect(api.calls.filter(call => call.method === 'POST')).toHaveLength(0)
   await page.getByRole('button', { name: 'Sair', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Bom ter você de volta.', exact: true })).toBeVisible()

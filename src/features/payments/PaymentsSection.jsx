@@ -108,7 +108,7 @@ export default function PaymentsSection({ userId, store, order }) {
   const { summary } = order
   const payments = useOrderPayments(userId, store.id, summary.id)
   const methods = usePaymentMethods(userId, store.id)
-  const canWrite = store.role === 'OWNER' || store.role === 'MANAGER'
+  const canWrite = store.role === 'OWNER' || store.role === 'MANAGER' || summary.createdBy === userId
   if (payments.isPending || methods.isPending) return <p role="status">Carregando pagamentos...</p>
   if (payments.isError) return <QueryError query={payments} label="Não foi possível carregar os pagamentos" />
   if (methods.isError) return <QueryError query={methods} label="Não foi possível carregar as formas de pagamento" />

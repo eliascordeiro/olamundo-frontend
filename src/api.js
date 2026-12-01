@@ -134,6 +134,7 @@ export const getCommissionRates = (storeId, { signal } = {}) => request(`${repor
 export const setCommissionRate = (storeId, groupId, commission) =>
   post(`${reportsBase(storeId)}/commission-rates/${encodeURIComponent(groupId)}`, { commission })
 
+export const getSellers = (storeId, { signal } = {}) => request(`/api/stores/${encodeURIComponent(storeId)}/sellers`, { signal })
 const salespeoplePath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/salespeople`
 export const getSalespeople = (storeId, { page = 0, size = 20, signal } = {}) =>
   request(`${salespeoplePath(storeId)}?page=${page}&size=${size}`, { signal })

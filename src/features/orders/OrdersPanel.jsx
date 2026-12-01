@@ -5,8 +5,7 @@ import { useStores } from '../catalog/queries'
 import { useCustomers } from '../customers/queries'
 import PaymentsSection from '../payments/PaymentsSection'
 import DeliverySection from '../deliveries/DeliverySection'
-import { useSalespeople } from '../team/queries'
-import { useCancelOrder, useConfirmOrder, useOrder, useOrders } from './queries'
+import { useCancelOrder, useConfirmOrder, useOrder, useOrders, useSellers } from './queries'
 import './orders.css'
 
 const MONEY_PATTERN = /^\d{1,10}(?:\.\d{1,2})?$/
@@ -143,11 +142,11 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
   const canWrite = store.role === 'OWNER' || store.role === 'MANAGER'
   const locked = creation.sending || Boolean(creation.pendingOperation)
   const customers = useCustomers(userId, store.id, customerSearch.trim(), 0)
-  const salespeople = useSalespeople(userId, store.id, 0)
+  const salespeople = useSellers(userId, store.id, canWrite)
   const allStores = useStores(userId)
   const otherStores = (allStores.data?.pages.flatMap(page => page.content) ?? []).filter(item => item.id !== store.id)
   const customerOptions = customers.data?.content ?? []
-  const activeSalespeople = (salespeople.data?.content ?? []).filter(person => person.active)
+  const activeSalespeople = salespeople.data ?? []
 
   async function save(event) {
     event.preventDefault()
@@ -187,7 +186,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
     <h3>Pedidos e vendas — {store.name}</h3>
     <p className="catalog-hint">Cliente e vendedor são opcionais (consumidor final). Sem pagamento ou nota fiscal. O rascunho guarda os preços atuais do catálogo,
       mas não reserva estoque. Confira os valores antes de confirmar.</p>
-    {canWrite ? <form onSubmit={save} aria-label="Criar pedido">
+    <form onSubmit={save} aria-label="Criar pedido">
       <h4>Novo pedido</h4>
       <fieldset disabled={locked}>
         <div className="order-sale-fields">
@@ -199,10 +198,11 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
               && <option value={customerId}>Cliente selecionado</option>}
             {customerOptions.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
           </select></label>
-          <label>Vendedor<select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
+          {canWrite ? <label>Vendedor<select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
             <option value="">Sem vendedor</option>
             {activeSalespeople.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
           </select></label>
+            : <p className="catalog-hint">A venda é lançada em seu nome. Confirmação e cancelamento ficam com o gerente.</p>}
           <label>Frete (R$)<input inputMode="decimal" maxLength={13} placeholder="Opcional" value={freight}
             onChange={event => setFreight(event.target.value)} /></label>
         </div>
@@ -235,7 +235,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
         {creation.sending ? 'Salvando pedido...' : creation.pendingOperation ? 'Confirmar mesmo rascunho' : 'Salvar rascunho do pedido'}
       </button>
       {error && <div role="alert" className="alert alert-error">{error}</div>}
-    </form> : <p className="catalog-hint">Seu acesso permite somente consultar pedidos.</p>}
+    </form>
     <div className="order-actions"><h4>Pedidos da loja</h4>
       <button type="button" className="inline-button" disabled={orders.isFetching}
         onClick={() => orders.refetch()}>Atualizar pedidos</button></div>

@@ -143,13 +143,14 @@ test('validacao de quantidade e produtos distintos mantem carrinho corrigivel', 
   expect(writes(api)).toHaveLength(2)
 })
 
-test('colaborador consulta sem criar nem confirmar; dados nao atravessam lojas', async ({ page }) => {
+test('colaborador cria pedidos mas nao confirma; dados nao atravessam lojas', async ({ page }) => {
   const api = await setup(page)
   await add(page)
   await save(page)
   await page.getByLabel('Loja ativa').selectOption('south')
   await expect(page.getByText('Total do pedido:')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Adicionar Produto Sul ao pedido', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Adicionar Produto Sul ao pedido', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
   await expect(page.getByText('Nenhum pedido nesta página.', { exact: true })).toBeVisible()
   api.stores[0].role = 'STAFF'
@@ -157,7 +158,8 @@ test('colaborador consulta sem criar nem confirmar; dados nao atravessam lojas',
   await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
   await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Total do pedido:')).toContainText('R$ 0,10')
-  await expect(page.getByRole('form', { name: 'Criar pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('form', { name: 'Criar pedido', exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Vendedor', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Confirmar pedido', exact: true })).toHaveCount(0)
 })
 
