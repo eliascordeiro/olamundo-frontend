@@ -173,7 +173,10 @@ export async function mockQueryApi(page, { user = null } = {}) {
           return order ? respond(200, order) : respond(404, { message: 'Pedido nao encontrado.' })
         }
         if (state.ordersStatus[storeId]) return respond(state.ordersStatus[storeId], { message: 'Falha ao listar pedidos.' })
-        const snapshot = slice(orders.map(item => item.summary))
+        const wanted = url.searchParams.get('status')
+        const term = (url.searchParams.get('q') ?? '').toLowerCase()
+        const snapshot = slice(orders.map(item => item.summary).filter(item => (!wanted || item.status === wanted)
+          && (!term || (/^\d+$/.test(term) ? String(item.number) === term : (item.customerName ?? '').toLowerCase().includes(term)))))
         if (state.holdOrders[storeId]) await state.holdOrders[storeId]
         return respond(200, snapshot)
       }
@@ -203,7 +206,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
           const cents = items.reduce((sum, item) => sum + BigInt(item.lineTotal.replace('.', '')), 0n) + freight
           const customer = state.customers.find(item => item.id === body.customerId)
           const seller = state.salespeople.find(item => item.id === body.salespersonId)
-          const saved = { summary: { id: body.requestId, storeId, status: 'DRAFT', currency: 'BRL',
+          const saved = { summary: { id: body.requestId, number: orders.length + 1, storeId, status: 'DRAFT', currency: 'BRL',
             total: decimal(cents), createdBy: state.user.id, createdAt: new Date().toISOString(),
             confirmedAt: null, confirmedBy: null, customerId: customer?.id ?? null, customerName: customer?.name ?? null,
             salespersonId: seller?.id ?? null, salespersonName: seller?.name ?? null, freight: decimal(freight),
@@ -350,7 +353,9 @@ export async function mockQueryApi(page, { user = null } = {}) {
       }
       if (method === 'GET' && !isProducts) return respond(200, store)
       if (method === 'GET' && isProducts) {
-        const snapshot = slice(state.products[storeId] ?? [])
+        const term = (url.searchParams.get('q') ?? '').toLowerCase()
+        const snapshot = slice((state.products[storeId] ?? []).filter(item => !term
+          || item.name.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)))
         if (state.holdProducts[storeId]) await state.holdProducts[storeId]
         if (state.productStatus[storeId]) {
           return respond(state.productStatus[storeId], { message: 'Falha ao carregar produtos.' })

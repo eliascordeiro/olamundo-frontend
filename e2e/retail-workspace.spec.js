@@ -44,7 +44,7 @@ test('varejo mantém o pedido e os valores reais ao navegar pelo futuro fluxo de
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await page.getByRole('button', { name: 'Abrir pedidos internos', exact: true }).click()
   await page.getByRole('button', { name: `Ver pedido ${orderId}`, exact: true }).click()
-  await expect(page.getByRole('heading', { name: `Pedido ${orderId}`, exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Venda nº 1', exact: true })).toBeVisible()
   await page.reload()
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()

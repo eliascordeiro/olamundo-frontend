@@ -26,3 +26,15 @@
   .orders-panel { padding: 14px; }
   .order-draft-item { grid-template-columns: 1fr; }
 }
+.order-quick-add label, .order-filters label { display: block; font-size: 12px; }
+.order-quick-add input, .order-filters input, .order-filters select { width: 100%; min-width: 0; display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
+.order-filters { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin: 14px 0; }
+.order-search-results { padding: 0; list-style: none; }
+.order-search-results li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--b-dfe7df); }
+@media (max-width: 650px) { .order-filters { grid-template-columns: 1fr; } }
+@media print {
+  body * { visibility: hidden; }
+  .order-detail, .order-detail * { visibility: visible; }
+  .order-detail { position: absolute; left: 0; top: 0; width: 100%; border: 0; }
+  .order-detail button, .order-detail form { display: none; }
+}

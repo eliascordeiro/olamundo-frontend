@@ -167,7 +167,7 @@ test('lista e detalhe exibem erros recuperaveis e pagina pedidos no celular', as
   await page.setViewportSize({ width: 390, height: 844 })
   const api = await setup(page, 'STAFF')
   api.orders.north = Array.from({ length: 21 }, (_, i) => ({
-    summary: { id: `order-${i}`, storeId: 'north', status: 'DRAFT', total: '19.90', currency: 'BRL',
+    summary: { id: `order-${i}`, number: i + 1, storeId: 'north', status: 'DRAFT', total: '19.90', currency: 'BRL',
       createdBy: marina.id, createdAt: '2026-10-25T12:00:00Z' },
     items: [{ productId: 'one', productName: 'Produto Norte', sku: 'P1', quantity: 1, unitPrice: '19.90', lineTotal: '19.90' }],
   }))
@@ -500,4 +500,32 @@ test('sem loja de saida escolhida o item nao envia exitStoreId e a linha nao mos
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
   await expect(page.getByText('Saída do estoque:', { exact: false })).toHaveCount(0)
   expect(writes(api)[0].body.items[0]).not.toHaveProperty('exitStoreId')
+})
+
+test('venda rapida: busca por codigo, total estimado, numero da venda e filtros', async ({ page }) => {
+  const api = await setup(page, 'MANAGER')
+  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  const search = page.getByLabel('Adicionar produto', { exact: true })
+  await search.fill('p2')
+  await search.press('Enter')
+  await expect(page.getByLabel('Quantidade de Outro Norte', { exact: true })).toHaveValue('1')
+  await search.fill('P2')
+  await search.press('Enter')
+  await expect(page.getByLabel('Quantidade de Outro Norte', { exact: true })).toHaveValue('2')
+  await expect(page.getByText('Total estimado:')).toContainText('R$ 39,80')
+  await page.getByLabel('Frete (R$)').fill('10,20')
+  await expect(page.getByText('Total estimado:')).toContainText('R$ 50,00')
+  await search.fill('Produto')
+  await page.getByRole('button', { name: 'Incluir Produto Norte no pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Venda nº 1', exact: true })).toBeVisible()
+  expect(writes(api)[0].body.items).toHaveLength(2)
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('Venda nº 1', { exact: false }).first()).toBeVisible()
+  await page.getByLabel('Buscar venda').fill('7')
+  await expect(page.getByText('Nenhum pedido nesta página.')).toBeVisible()
+  await page.getByLabel('Buscar venda').fill('1')
+  await expect(page.getByRole('button', { name: /^Ver pedido/ })).toBeVisible()
+  await page.getByRole('combobox', { name: /^Situação/ }).selectOption('CANCELLED')
+  await expect(page.getByText('Nenhum pedido nesta página.')).toBeVisible()
 })

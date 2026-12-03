@@ -41,11 +41,11 @@ export function useSellers(userId, storeId, enabled) {
   })
 }
 
-export function useOrders(userId, storeId, page) {
+export function useOrders(userId, storeId, page, { status = '', q = '' } = {}) {
   const client = useQueryClient()
   return useQuery({
-    queryKey: [...ordersKey(userId, storeId), { page, size: 20 }],
-    queryFn: ({ signal }) => getOrders(storeId, { page, signal }),
+    queryKey: [...ordersKey(userId, storeId), { page, size: 20, status, q }],
+    queryFn: ({ signal }) => getOrders(storeId, { page, status, q, signal }),
     enabled: () => currentUser(client, userId),
   })
 }

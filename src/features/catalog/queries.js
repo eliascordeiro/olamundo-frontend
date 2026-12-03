@@ -49,6 +49,15 @@ export function useProducts(userId, storeId, page) {
   })
 }
 
+export function useProductSearch(userId, storeId, q) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: [...productsKey(userId, storeId), { q, size: 8 }],
+    queryFn: ({ signal }) => getProducts(storeId, { size: 8, q, signal }),
+    enabled: () => Boolean(storeId) && q.length >= 2 && isCurrentUser(client, userId),
+  })
+}
+
 export function useCreateProduct(userId, storeId) {
   const client = useQueryClient()
   return useMutation({

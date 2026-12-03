@@ -75,8 +75,8 @@ export const getStores = ({ page = 0, size = 20, signal } = {}) =>
 export const getStore = (storeId, { signal } = {}) =>
   request(`/api/stores/${encodeURIComponent(storeId)}`, { signal })
 export const createStore = (name) => post('/api/stores', { name })
-export const getProducts = (storeId, { page = 0, size = 20, signal } = {}) =>
-  request(`/api/stores/${encodeURIComponent(storeId)}/products?page=${page}&size=${size}`, { signal })
+export const getProducts = (storeId, { page = 0, size = 20, q = '', signal } = {}) =>
+  request(`/api/stores/${encodeURIComponent(storeId)}/products?page=${page}&size=${size}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { signal })
 export const createProduct = (storeId, product) =>
   post(`/api/stores/${encodeURIComponent(storeId)}/products`, product)
 const productPath = (storeId, productId) =>
@@ -95,8 +95,8 @@ export const moveStock = (storeId, productId, movement) =>
   post(`${stockPath(storeId, productId)}/movements`, movement)
 
 const ordersPath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/orders`
-export const getOrders = (storeId, { page = 0, size = 20, signal } = {}) =>
-  request(`${ordersPath(storeId)}?page=${page}&size=${size}`, { signal })
+export const getOrders = (storeId, { page = 0, size = 20, status = '', q = '', signal } = {}) =>
+  request(`${ordersPath(storeId)}?page=${page}&size=${size}${status ? `&status=${status}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { signal })
 export const getOrder = (storeId, orderId, { signal } = {}) =>
   request(`${ordersPath(storeId)}/${encodeURIComponent(orderId)}`, { signal })
 export const createOrder = (storeId, order) => post(ordersPath(storeId), order)

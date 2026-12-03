@@ -165,7 +165,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
       setOrderError('O pedido aceita no máximo 50 produtos distintos.')
       return
     }
-    draft.setItems(previous => [...previous, { productId: product.id, name: product.name, sku: product.sku, quantity: '1' }])
+    draft.setItems(previous => [...previous, { productId: product.id, name: product.name, sku: product.sku, price: product.price, quantity: '1' }])
     onSectionChange('orders')
   }
 
