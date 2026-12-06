@@ -2,6 +2,7 @@ const workspaceSections = [
   { id: 'overview', label: 'Visão geral', icon: 'home' },
   { id: 'catalog', label: 'Catálogo', icon: 'products' },
   { id: 'inventory', label: 'Estoque', icon: 'inventory' },
+  { id: 'purchases', label: 'Compras', icon: 'truck' },
   { id: 'orders', label: 'Vendas', icon: 'orders' },
   { id: 'deliveries', label: 'Entregas', icon: 'truck' },
   { id: 'receivables', label: 'Contas a receber', icon: 'orders' },

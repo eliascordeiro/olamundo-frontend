@@ -123,6 +123,13 @@ export const createPayable = (storeId, payable) => post(payablesPath(storeId), p
 export const payPayable = (storeId, id, payoff) => post(`${payablesPath(storeId)}/${encodeURIComponent(id)}/pay`, payoff)
 export const cancelPayable = (storeId, id, change) => post(`${payablesPath(storeId)}/${encodeURIComponent(id)}/cancel`, change)
 
+const receiptsPath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/goods-receipts`
+export const getGoodsReceipts = (storeId, { status = '', q = '', page = 0, size = 20, signal } = {}) =>
+  request(`${receiptsPath(storeId)}?page=${page}&size=${size}${status ? `&status=${encodeURIComponent(status)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { signal })
+export const getGoodsReceipt = (storeId, id, { signal } = {}) => request(`${receiptsPath(storeId)}/${encodeURIComponent(id)}`, { signal })
+export const createGoodsReceipt = (storeId, receipt) => post(receiptsPath(storeId), receipt)
+export const cancelGoodsReceipt = (storeId, id, cancellation) => post(`${receiptsPath(storeId)}/${encodeURIComponent(id)}/cancel`, cancellation)
+
 const deliveryBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
 const orderDeliveryPath = (storeId, orderId) => `${deliveryBase(storeId)}/orders/${encodeURIComponent(orderId)}/delivery`
 export const getAssemblers = (storeId, { signal } = {}) => request(`${deliveryBase(storeId)}/assemblers`, { signal })

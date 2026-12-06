@@ -43,6 +43,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
     orderPayments: {},
     receivables: [],
     payables: [],
+    goodsReceipts: [],
     suppliers: [],
     assemblers: [],
     addresses: [],
@@ -112,6 +113,44 @@ export async function mockQueryApi(page, { user = null } = {}) {
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/suppliers$/.test(path)) {
       const term = (url.searchParams.get('q') ?? '').toLowerCase()
       return respond(200, slice(state.suppliers.filter(item => item.name.toLowerCase().includes(term))))
+    }
+    const receiptsRoute = path.match(/^\/api\/stores\/([^/]+)\/goods-receipts(?:\/([^/]+)(\/cancel)?)?$/)
+    if (receiptsRoute) {
+      const [, storeId, receiptId, cancel] = receiptsRoute
+      if (method === 'GET' && !receiptId) {
+        const status = url.searchParams.get('status')
+        const term = (url.searchParams.get('q') ?? '').toLowerCase()
+        return respond(200, slice(state.goodsReceipts.filter(item => (!status || item.status === status)
+          && (!term || item.documentNumber.toLowerCase().includes(term)))))
+      }
+      if (method === 'GET') {
+        const found = state.goodsReceipts.find(item => item.id === receiptId)
+        return found ? respond(200, found) : respond(404, { message: 'Entrada nao encontrada.' })
+      }
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      if (!receiptId) {
+        const supplier = state.suppliers.find(item => item.id === body.supplierId)
+        const lines = body.lines.map((line, index) => {
+          const product = state.products[storeId].find(item => item.id === line.productId)
+          const unit = Math.round(Number(line.unitCost) * 100)
+          return { lineNo: index + 1, productId: product.id, productName: product.name, sku: product.sku, quantity: line.quantity,
+            unitCost: line.unitCost, lineTotal: ((unit * line.quantity) / 100).toFixed(2), previousCost: product.cost ?? null,
+            newCost: line.unitCost }
+        })
+        const total = lines.reduce((sum, line) => sum + Math.round(Number(line.lineTotal) * 100), 0)
+        const receipt = { id: body.requestId, storeId, supplierId: body.supplierId, supplierName: supplier.name,
+          documentNumber: body.documentNumber, documentDate: body.documentDate, total: (total / 100).toFixed(2), status: 'POSTED',
+          notes: body.notes ?? null, cancelReason: null, version: 0, lines, payables: body.payment ? Array.from({ length: body.payment.installments },
+            (_, index) => ({ id: crypto.randomUUID(), installment: index + 1, installments: body.payment.installments,
+              amount: (total / 100 / body.payment.installments).toFixed(2), dueDate: body.payment.firstDueDate, status: 'OPEN' })) : [] }
+        state.goodsReceipts.unshift(receipt)
+        return respond(200, receipt)
+      }
+      const found = state.goodsReceipts.find(item => item.id === receiptId)
+      if (!found) return respond(404, { message: 'Entrada nao encontrada.' })
+      if (cancel) Object.assign(found, { status: 'CANCELLED', cancelReason: body.reason, version: found.version + 1 })
+      return respond(200, found)
     }
     const payablesRoute = path.match(/^\/api\/stores\/[^/]+\/payables(?:\/([^/]+)\/(pay|cancel))?$/)
     if (payablesRoute) {
