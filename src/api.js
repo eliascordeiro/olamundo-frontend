@@ -116,6 +116,13 @@ export const getReceivables = (storeId, { status = '', page = 0, size = 20, sign
 export const payReceivable = (storeId, id, payoff) =>
   post(`${paymentsBase(storeId)}/receivables/${encodeURIComponent(id)}/pay`, payoff)
 
+const payablesPath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/payables`
+export const getPayables = (storeId, { status = '', q = '', page = 0, size = 20, signal } = {}) =>
+  request(`${payablesPath(storeId)}?page=${page}&size=${size}${status ? `&status=${encodeURIComponent(status)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { signal })
+export const createPayable = (storeId, payable) => post(payablesPath(storeId), payable)
+export const payPayable = (storeId, id, payoff) => post(`${payablesPath(storeId)}/${encodeURIComponent(id)}/pay`, payoff)
+export const cancelPayable = (storeId, id, change) => post(`${payablesPath(storeId)}/${encodeURIComponent(id)}/cancel`, change)
+
 const deliveryBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
 const orderDeliveryPath = (storeId, orderId) => `${deliveryBase(storeId)}/orders/${encodeURIComponent(orderId)}/delivery`
 export const getAssemblers = (storeId, { signal } = {}) => request(`${deliveryBase(storeId)}/assemblers`, { signal })

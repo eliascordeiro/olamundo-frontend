@@ -42,6 +42,8 @@ export async function mockQueryApi(page, { user = null } = {}) {
     paymentMethods: [],
     orderPayments: {},
     receivables: [],
+    payables: [],
+    suppliers: [],
     assemblers: [],
     addresses: [],
     orderDeliveries: {},
@@ -105,6 +107,46 @@ export async function mockQueryApi(page, { user = null } = {}) {
       if (!item) return respond(404, { message: 'Conta nao encontrada.' })
       const body = request.postDataJSON()
       Object.assign(item, { status: 'PAID', paidAmount: body.paidAmount ?? item.amount, version: item.version + 1 })
+      return respond(200, item)
+    }
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/suppliers$/.test(path)) {
+      const term = (url.searchParams.get('q') ?? '').toLowerCase()
+      return respond(200, slice(state.suppliers.filter(item => item.name.toLowerCase().includes(term))))
+    }
+    const payablesRoute = path.match(/^\/api\/stores\/[^/]+\/payables(?:\/([^/]+)\/(pay|cancel))?$/)
+    if (payablesRoute) {
+      const [, payableId, step] = payablesRoute
+      if (method === 'GET') {
+        const status = url.searchParams.get('status')
+        const term = (url.searchParams.get('q') ?? '').toLowerCase()
+        return respond(200, slice(state.payables.filter(item => (!status || item.status === status)
+          && (!term || item.description.toLowerCase().includes(term)))))
+      }
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      if (!step) {
+        const total = Math.round(Number(body.total) * 100)
+        const base = Math.floor(total / body.installments)
+        const supplier = state.suppliers.find(item => item.id === body.supplierId)
+        const created = Array.from({ length: body.installments }, (_, index) => {
+          const amount = index === 0 ? total - base * (body.installments - 1) : base
+          const due = new Date(`${body.firstDueDate}T12:00:00Z`)
+          due.setUTCMonth(due.getUTCMonth() + index)
+          const paid = body.paidNow === true
+          return { id: crypto.randomUUID(), storeId: 'north', supplierId: body.supplierId ?? null, supplierName: supplier?.name ?? null,
+            description: body.description, category: body.category ?? null, documentNumber: body.documentNumber ?? null,
+            installment: index + 1, installments: body.installments, dueDate: due.toISOString().slice(0, 10),
+            amount: (amount / 100).toFixed(2), status: paid ? 'PAID' : 'OPEN', paidAmount: paid ? (amount / 100).toFixed(2) : null,
+            version: paid ? 1 : 0 }
+        })
+        state.payables.push(...created)
+        return respond(200, created)
+      }
+      const item = state.payables.find(candidate => candidate.id === payableId)
+      if (!item) return respond(404, { message: 'Conta a pagar nao encontrada.' })
+      if (body.version !== item.version) return respond(409, { message: 'Conta alterada em outra operacao.' })
+      if (step === 'pay') Object.assign(item, { status: 'PAID', paidAmount: body.paidAmount ?? item.amount, version: item.version + 1 })
+      else Object.assign(item, { status: 'CANCELLED', version: item.version + 1 })
       return respond(200, item)
     }
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/assemblers$/.test(path)) return respond(200, state.assemblers)
