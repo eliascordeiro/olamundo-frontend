@@ -23,7 +23,7 @@ function Row({ userId, store, delivery, canWrite }) {
   return <li className="delivery-row">
     <div className="delivery-main">
       <strong>{label}</strong>
-      <span>{deliveryStatusNames[delivery.status]} · {isoDate(delivery.scheduledDate)} · Pedido {delivery.orderId.slice(0, 8)} · {money(delivery.orderTotal)}</span>
+      <span>{deliveryStatusNames[delivery.status]} · {isoDate(delivery.scheduledDate)} · Venda {delivery.orderId.slice(0, 8)} · {money(delivery.orderTotal)}</span>
       <span>{addressLine(delivery)}</span>
       <span>{assemblyStatusNames[delivery.assemblyStatus]}{delivery.assemblerName && ` · ${delivery.assemblerName}`}
         {delivery.assemblyDate && ` · ${isoDate(delivery.assemblyDate)}`}</span>
@@ -47,7 +47,7 @@ export default function DeliveriesPanel({ userId, store }) {
   return <section className="deliveries-panel" aria-label={`Entregas de ${store.name}`}>
     <div className="catalog-heading">
       <div><span className="section-eyebrow">ENTREGA E MONTAGEM</span><h2>Entregas</h2>
-        <p>Agende pelo pedido confirmado (em Pedidos). Aqui você acompanha e dá baixa, em ordem de data.</p></div>
+        <p>Agende pela venda confirmada (em Vendas). Aqui você acompanha e dá baixa, em ordem de data.</p></div>
     </div>
     <label className="deliveries-filter">Situação
       <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>

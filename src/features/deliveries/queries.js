@@ -16,7 +16,7 @@ export function useAssemblers(userId, storeId) {
   })
 }
 
-// 404 significa apenas que o pedido ainda nao tem entrega agendada.
+// 404 significa apenas que a venda ainda nao tem entrega agendada.
 export function useOrderDelivery(userId, storeId, orderId) {
   const client = useQueryClient()
   return useQuery({

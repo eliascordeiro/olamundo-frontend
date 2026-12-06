@@ -20,11 +20,11 @@ function BusinessPanel() {
       <div className="pitch">
         <span className="eyebrow"><span className="status-dot" /> NO RITMO DA SUA LOJA</span>
         <h1>Menos processos.<br />Mais tempo para<br /><span>atender bem.</span></h1>
-        <p>Móveis, eletro e tudo o que sua loja oferece.<br />Uma operação organizada, do produto ao pedido.</p>
+        <p>Móveis, eletro e tudo o que sua loja oferece.<br />Uma operação organizada, do produto à venda.</p>
         <div className="workspace-preview" aria-label="Ilustração da rotina de uma loja">
           <div className="preview-top"><span className="preview-icon"><Icon name="store" size={17} /></span><span>Sua loja, em sintonia</span><span className="preview-live">VAREJO</span></div>
-          <div className="preview-content"><div><span className="preview-label">Cada detalhe importa no atendimento.</span><strong>Encontre. Confira.<br /><span>Organize o pedido.</span></strong></div><Icon name="sofa" size={76} /></div>
-          <div className="preview-bottom"><span><span className="tiny-check"><Icon name="check" size={12} /></span> Produtos · Estoque · Pedidos internos</span><span>Por loja</span></div>
+          <div className="preview-content"><div><span className="preview-label">Cada detalhe importa no atendimento.</span><strong>Encontre. Confira.<br /><span>Organize a venda.</span></strong></div><Icon name="sofa" size={76} /></div>
+          <div className="preview-bottom"><span><span className="tiny-check"><Icon name="check" size={12} /></span> Produtos · Estoque · Vendas</span><span>Por loja</span></div>
         </div>
         <div className="panel-values"><span><Icon name="shield" size={17} /> Acesso protegido</span><span><Icon name="chart" size={17} /> Foco no que importa</span></div>
       </div>
@@ -96,7 +96,7 @@ function AuthForm() {
         <div className="welcome-icon"><Icon name={isRegister ? 'user' : 'grid'} size={25} /></div>
         <span className="section-kicker">SEU PONTO DE ENCONTRO COM A LOJA</span>
         <h2 ref={heading} tabIndex={-1}>{isRegister ? 'Seu próximo passo no varejo.' : 'Bom ter você de volta.'}</h2>
-        <p className="auth-description">{isRegister ? 'Crie sua conta para começar a organizar a operação das suas lojas.' : 'Entre para consultar produtos, conferir o estoque e acompanhar os pedidos da sua loja.'}</p>
+        <p className="auth-description">{isRegister ? 'Crie sua conta para começar a organizar a operação das suas lojas.' : 'Entre para consultar produtos, conferir o estoque e acompanhar os vendas da sua loja.'}</p>
         <form onSubmit={submit} className="auth-form" aria-label={isRegister ? 'Criar conta' : 'Entrar na conta'}>
           {isRegister && <div className="field-group"><label htmlFor="name">Seu nome</label><div className="input-wrap"><Icon name="user" /><input id="name" name="name" autoComplete="name" placeholder="Como podemos chamar você?" required minLength={2} maxLength={80} disabled={busy} {...field('name')} /></div></div>}
           <div className="field-group"><label htmlFor="email">E-mail</label><div className="input-wrap"><Icon name="mail" /><input id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="voce@empresa.com.br" required maxLength={254} disabled={busy} {...field('email')} /></div></div>
@@ -120,7 +120,7 @@ function WorkspaceMenu({ section, onSectionChange }) {
     <span className="workspace-menu-label">DIA A DIA DA LOJA</span>
     {workspaceSections.map((item) =>
       <button key={item.id} type="button" className="workspace-nav-button"
-        aria-label={item.id === 'orders' ? 'Pedidos da loja' : item.label} title={item.label}
+        aria-label={item.label} title={item.label}
         aria-current={section === item.id ? 'page' : undefined}
         onClick={() => onSectionChange(item.id)}>
         <Icon name={item.icon} size={19} />
@@ -203,7 +203,7 @@ function Workspace({ user }) {
         <div className="account-menu"><button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Mudar para ${themes.find(item => item.id === otherTheme(theme)).label.toLowerCase()}`} title={`Tema atual: ${themes.find(item => item.id === theme).label}`}><Icon name={theme === 'dark' ? 'moon' : 'contrast'} size={18} /></button><span className="account-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span><span>{user.name}</span><button type="button" className="secondary-button" onClick={signOut} disabled={busy}><Icon name="exit" size={17} /> Sair</button></div>
       </header>
       <main className="workspace-body" id="workspace-content" tabIndex={-1}>
-        <div className="workspace-intro"><div><span className="section-kicker">CADA ATENDIMENTO COMEÇA COM ORGANIZAÇÃO</span><h1>Olá, {user.name.split(' ')[0]}<span className="brand-dot">.</span></h1><p>Produtos, estoque e pedidos. No contexto certo, para atender melhor.</p></div><span className="retail-signature"><Icon name="sofa" size={22} /> Sua loja, mais próxima.</span></div>
+        <div className="workspace-intro"><div><span className="section-kicker">CADA ATENDIMENTO COMEÇA COM ORGANIZAÇÃO</span><h1>Olá, {user.name.split(' ')[0]}<span className="brand-dot">.</span></h1><p>Produtos, estoque e vendas. No contexto certo, para atender melhor.</p></div><span className="retail-signature"><Icon name="sofa" size={22} /> Sua loja, mais próxima.</span></div>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         <StoreCatalog userId={user.id} section={section} onSectionChange={changeSection} canCreateStore={user.platformOwner === true} />
       </main>

@@ -28,7 +28,7 @@ function Table({ caption, head, rows, foot }) {
 }
 
 function DayTable({ rows }) {
-  return <Table caption="Vendas por dia" head={['Dia', 'Pedidos', 'Itens', 'Descontos', 'Frete', 'Total', 'Custo', 'Margem', 'Comissão']}
+  return <Table caption="Vendas por dia" head={['Dia', 'Vendas', 'Itens', 'Descontos', 'Frete', 'Total', 'Custo', 'Margem', 'Comissão']}
     rows={rows.map(row => <tr key={row.day}><td>{isoDate(row.day)}</td><td>{row.orders}</td><td>{money(row.itemsTotal)}</td>
       <td>{money(row.discount)}</td><td>{money(row.freight)}</td><td>{money(row.total)}</td><td>{money(row.cost)}</td>
       <td>{money(row.margin)}{row.linesWithoutCost > 0 && <span title="Há itens sem custo cadastrado; a margem está superestimada"> *</span>}</td>
@@ -39,7 +39,7 @@ function DayTable({ rows }) {
 }
 
 function SellerTable({ rows }) {
-  return <Table caption="Vendas e comissão por vendedor" head={['Vendedor', 'Pedidos', 'Itens', 'Frete', 'Total', 'Comissão']}
+  return <Table caption="Vendas e comissão por vendedor" head={['Vendedor', 'Vendas', 'Itens', 'Frete', 'Total', 'Comissão']}
     rows={rows.map(row => <tr key={row.salespersonId ?? 'none'}><td>{row.name ?? 'Sem vendedor'}</td><td>{row.orders}</td>
       <td>{money(row.itemsTotal)}</td><td>{money(row.freight)}</td><td>{money(row.total)}</td><td>{money(row.commission)}</td></tr>)}
     foot={['Total', rows.reduce((total, row) => total + row.orders, 0), fromCents(sum(rows, 'itemsTotal')), fromCents(sum(rows, 'freight')),
@@ -47,7 +47,7 @@ function SellerTable({ rows }) {
 }
 
 function StoreTable({ rows }) {
-  return <Table caption="Vendas por loja" head={['Loja', 'Pedidos', 'Itens', 'Frete', 'Total', 'Comissão']}
+  return <Table caption="Vendas por loja" head={['Loja', 'Vendas', 'Itens', 'Frete', 'Total', 'Comissão']}
     rows={rows.map(row => <tr key={row.storeId}><td>{row.name}</td><td>{row.orders}</td><td>{money(row.itemsTotal)}</td>
       <td>{money(row.freight)}</td><td>{money(row.total)}</td><td>{money(row.commission)}</td></tr>)}
     foot={['Total', rows.reduce((total, row) => total + row.orders, 0), fromCents(sum(rows, 'itemsTotal')), fromCents(sum(rows, 'freight')),
@@ -127,7 +127,7 @@ export default function ReportsPanel({ userId, store }) {
   return <section className="reports-panel" aria-label={`Relatórios de ${store.name}`}>
     <div className="catalog-heading">
       <div><span className="section-eyebrow">VENDAS E COMISSÕES</span><h2>Relatórios</h2>
-        <p>Somente vendas confirmadas; pedidos cancelados não entram. Dias no horário de Brasília.</p></div>
+        <p>Somente vendas confirmadas; vendas canceladas não entram. Dias no horário de Brasília.</p></div>
     </div>
     <div className="reports-controls">
       <label>Relatório<select value={kind} onChange={event => setKind(event.target.value)}>

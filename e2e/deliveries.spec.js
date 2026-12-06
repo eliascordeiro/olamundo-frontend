@@ -16,15 +16,15 @@ async function setup(page, role = 'MANAGER') {
 
 async function confirmedOrder(page) {
   await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
-  await page.getByRole('button', { name: 'Adicionar Outro Norte ao pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Adicionar Outro Norte à venda', exact: true }).click()
   await page.getByRole('combobox', { name: 'Cliente', exact: true }).selectOption('c-1')
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
-  await page.getByRole('button', { name: 'Confirmar pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar venda', exact: true }).click()
   await page.getByRole('button', { name: 'Confirmar e baixar estoque', exact: true }).click()
   await expect(page.getByText('Estoque baixado.', { exact: false })).toBeVisible()
 }
 
-test('pedido confirmado agenda entrega com montagem e depois baixa entrega e montagem', async ({ page }) => {
+test('venda confirmado agenda entrega com montagem e depois baixa entrega e montagem', async ({ page }) => {
   const api = await setup(page)
   await confirmedOrder(page)
   const dialog = page.getByRole('dialog')

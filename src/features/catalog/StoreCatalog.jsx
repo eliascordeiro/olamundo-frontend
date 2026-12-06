@@ -9,7 +9,7 @@ import { useToast } from '../../components/toastContext'
 import OrdersPanel from '../orders/OrdersPanel'
 import { useCreateOrder, useOrderDraft } from '../orders/queries'
 import Icon from '../../components/Icon'
-import { RetailOverview, SalesPreparation } from '../retail/RetailPages'
+import { RetailOverview } from '../retail/RetailPages'
 import TeamPanel from '../team/TeamPanel'
 import CustomersPanel from '../customers/CustomersPanel'
 import SuppliersPanel from '../suppliers/SuppliersPanel'
@@ -122,7 +122,7 @@ function ProductForm({ userId, storeId, product = null, onSaved }) {
           {subgroups.map(subgroup => <option key={subgroup.id} value={subgroup.id}>{subgroup.name}</option>)}
         </select></label>
       </div>
-      {product && <p id="sku-help" className="catalog-hint">O SKU não pode ser alterado; pedidos e estoque o referenciam.</p>}
+      {product && <p id="sku-help" className="catalog-hint">O SKU não pode ser alterado; vendas e estoque o referenciam.</p>}
       <p id="price-help" className="catalog-hint">Valores em reais, com até duas casas decimais. O custo é visível apenas para proprietários e gerentes.</p>
       {groups.isError && <p className="catalog-hint" role="status">Grupos indisponíveis no momento; o produto pode ser salvo sem grupo.</p>}
       <label>Descrição<textarea maxLength={2000} rows={3} {...field('description')} /></label>
@@ -162,7 +162,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
       return
     }
     if (draft.items.length >= 50) {
-      setOrderError('O pedido aceita no máximo 50 produtos distintos.')
+      setOrderError('A venda aceita no máximo 50 produtos distintos.')
       return
     }
     draft.setItems(previous => [...previous, { productId: product.id, name: product.name, sku: product.sku, price: product.price, quantity: '1' }])
@@ -204,7 +204,6 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   }
 
   if (section === 'overview') return <RetailOverview store={store} draftCount={draft.items.length} onSectionChange={onSectionChange} />
-  if (section === 'sales') return <SalesPreparation onSectionChange={onSectionChange} />
   if (section === 'team') return <TeamPanel userId={userId} store={store} />
   if (section === 'customers') return <CustomersPanel userId={userId} store={store} />
   if (section === 'suppliers') return <SuppliersPanel userId={userId} store={store} />
@@ -216,7 +215,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   if (section === 'catalog') return <section className="product-catalog" aria-label={`Catálogo de ${store.name}`}>
     <div className="catalog-heading">
       <div><span className="section-eyebrow">PRODUTOS E PREÇOS</span><h2>Catálogo</h2>
-        <p>Confira o produto do atendimento e organize seu pedido.</p></div>
+        <p>Confira o produto do atendimento e organize sua venda.</p></div>
       {canCreate && <button type="button" className="secondary-button" onClick={() => setCreatingProduct(true)}>Novo produto <Icon name="arrow" size={16} /></button>}
     </div>
     {!canCreate && <p className="catalog-hint">Seu acesso permite consultar produtos. O cadastro é feito por proprietários e gerentes.</p>}
@@ -227,9 +226,9 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
         {canCreate && <button type="button" className="secondary-button" aria-label={`Editar ${product.name}`}
           onClick={() => setEditingProduct(product)}>Editar</button>}
         <button type="button" className="secondary-button"
-          aria-label={`Adicionar ${product.name} ao pedido`}
+          aria-label={`Adicionar ${product.name} à venda`}
           disabled={creation.sending || Boolean(creation.pendingOperation)}
-          onClick={() => addToOrder(product)}>Adicionar ao pedido</button></div>)}
+          onClick={() => addToOrder(product)}>Adicionar à venda</button></div>)}
     {orderError && <div className="alert alert-error" role="alert">{orderError}</div>}
     {products.data && pagination('catálogo')}
     {creatingProduct && <Modal title="Novo produto" onClose={() => setCreatingProduct(false)}>
@@ -264,10 +263,10 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
     {products.data && pagination('produtos')}
   </section>
 
-  return <section className="orders-workspace" aria-label={`Pedidos de ${store.name}`}>
+  return <section className="orders-workspace" aria-label={`Vendas de ${store.name}`}>
     <div className="catalog-heading">
-      <div><span className="section-eyebrow">OPERAÇÕES INTERNAS</span><h2>Pedidos</h2>
-        <p>Pedidos internos não representam pagamentos ou reservas de estoque.</p></div>
+      <div><span className="section-eyebrow">OPERAÇÕES INTERNAS</span><h2>Vendas</h2>
+        <p>Adicionar à venda não reserva estoque; a baixa ocorre ao confirmar a venda.</p></div>
       <span className="store-role">{roleNames[store.role] ?? store.role}</span>
     </div>
     <button type="button" className="secondary-button" onClick={() => onSectionChange('catalog')}>
@@ -349,7 +348,7 @@ export default function StoreCatalog({ userId, section, onSectionChange, canCrea
           </div>
         </>}
       </div>
-      <p className="store-context-note"><Icon name="shield" size={17} /> Produtos, estoque e pedidos<br />isolados por loja e perfil.</p>
+      <p className="store-context-note"><Icon name="shield" size={17} /> Produtos, estoque e vendas<br />isolados por loja e perfil.</p>
     </div>
     {canCreateStore && (noStores || !selectedId) && !stores.isPending && !(stores.isError && !stores.data) &&
       <NewStoreForm userId={userId} onCreated={setSelectedId} />}

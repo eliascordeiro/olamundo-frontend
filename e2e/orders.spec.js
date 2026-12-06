@@ -18,12 +18,12 @@ async function setup(page, role = 'OWNER') {
 async function add(page, name = 'Produto Norte') {
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
-  await page.getByRole('button', { name: `Adicionar ${name} ao pedido`, exact: true }).click()
+  await page.getByRole('button', { name: `Adicionar ${name} à venda`, exact: true }).click()
 }
 
 async function orders(page) {
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
 }
 
 async function viewStock(page, name) {
@@ -34,12 +34,12 @@ async function viewStock(page, name) {
 
 async function save(page) {
   await orders(page)
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
 }
 
 async function confirm(page) {
-  await page.getByRole('button', { name: 'Confirmar pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar venda', exact: true }).click()
   await page.getByRole('button', { name: 'Confirmar e baixar estoque', exact: true }).click()
 }
 
@@ -52,7 +52,7 @@ test('gerente cria rascunho com valores do servidor e confirma baixando estoque'
   await add(page)
   await page.getByLabel('Quantidade de Produto Norte', { exact: true }).fill('3')
   await save(page)
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 0,30')
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 0,30')
   expect(api.stock['north/one']).toBe(10)
   expect(writes(api)[0].body).toMatchObject({ items: [{ productId: 'one', quantity: '3' }] })
   expect(writes(api)[0].body.items[0]).not.toHaveProperty('price')
@@ -60,19 +60,19 @@ test('gerente cria rascunho com valores do servidor e confirma baixando estoque'
   api.products.north[0].price = '9.99'
   await confirm(page)
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Confirmado')
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 0,30')
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 0,30')
   await viewStock(page, 'Produto Norte')
   await expect(page.getByText('Saldo atual:')).toContainText('7 unidades')
   expect(api.stockHistory['north/one']).toHaveLength(1)
-  await expect(page.getByRole('button', { name: 'Confirmar pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Confirmar venda', exact: true })).toHaveCount(0)
   await page.reload()
   await page.getByLabel('Loja ativa').selectOption('north')
   await orders(page)
-  await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 0,30')
+  await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 0,30')
 })
 
-test('saldo insuficiente mantem pedido como rascunho e nao baixa parcialmente', async ({ page }) => {
+test('saldo insuficiente mantem venda como rascunho e nao baixa parcialmente', async ({ page }) => {
   const api = await setup(page)
   api.stock['north/two'] = 0
   await add(page)
@@ -94,7 +94,7 @@ test('criacao com resposta perdida preserva identificador ao trocar de loja', as
   api.dropNextOrderResponse = true
   await add(page)
   await orders(page)
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Não foi possível conectar')
   expect(writes(api)).toHaveLength(1)
   await expect(page.getByLabel('Quantidade de Produto Norte')).toBeDisabled()
@@ -129,13 +129,13 @@ test('validacao de quantidade e produtos distintos mantem carrinho corrigivel', 
   await add(page)
   await expect(page.getByLabel('Quantidade de Produto Norte')).toHaveCount(1)
   await page.getByLabel('Quantidade de Produto Norte').fill('1.5')
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('quantidades inteiras')
   expect(writes(api)).toHaveLength(0)
   await page.getByLabel('Quantidade de Produto Norte').fill('2')
   api.createOrderStatus = 403
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Criacao de pedido recusada')
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Criacao de venda recusada')
   await expect(page.getByLabel('Quantidade de Produto Norte')).toBeEnabled()
   await expect(page.getByLabel('Quantidade de Produto Norte')).toHaveValue('2')
   api.createOrderStatus = 200
@@ -143,27 +143,27 @@ test('validacao de quantidade e produtos distintos mantem carrinho corrigivel', 
   expect(writes(api)).toHaveLength(2)
 })
 
-test('colaborador cria pedidos mas nao confirma; dados nao atravessam lojas', async ({ page }) => {
+test('colaborador cria vendas mas nao confirma; dados nao atravessam lojas', async ({ page }) => {
   const api = await setup(page)
   await add(page)
   await save(page)
   await page.getByLabel('Loja ativa').selectOption('south')
-  await expect(page.getByText('Total do pedido:')).toHaveCount(0)
+  await expect(page.getByText('Total da venda:')).toHaveCount(0)
   await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Adicionar Produto Sul ao pedido', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await expect(page.getByText('Nenhum pedido nesta página.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Adicionar Produto Sul à venda', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await expect(page.getByText('Nenhuma venda nesta página.', { exact: true })).toBeVisible()
   api.stores[0].role = 'STAFF'
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 0,10')
-  await expect(page.getByRole('form', { name: 'Criar pedido', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 0,10')
+  await expect(page.getByRole('form', { name: 'Criar venda', exact: true })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Vendedor', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Confirmar pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Confirmar venda', exact: true })).toHaveCount(0)
 })
 
-test('lista e detalhe exibem erros recuperaveis e pagina pedidos no celular', async ({ page }) => {
+test('lista e detalhe exibem erros recuperaveis e pagina vendas no celular', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const api = await setup(page, 'STAFF')
   api.orders.north = Array.from({ length: 21 }, (_, i) => ({
@@ -172,18 +172,18 @@ test('lista e detalhe exibem erros recuperaveis e pagina pedidos no celular', as
     items: [{ productId: 'one', productName: 'Produto Norte', sku: 'P1', quantity: 1, unitPrice: '19.90', lineTotal: '19.90' }],
   }))
   api.ordersStatus.north = 503
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Não foi possível listar')
   delete api.ordersStatus.north
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Ver pedido order-0', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Próximos pedidos', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Ver venda order-0', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Próximas vendas', exact: true }).click()
   api.orderStatus['order-20'] = 404
-  await page.getByRole('button', { name: 'Ver pedido order-20', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Não foi possível consultar o pedido')
+  await page.getByRole('button', { name: 'Ver venda order-20', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Não foi possível consultar a venda')
   delete api.orderStatus['order-20']
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click()
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 19,90')
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 19,90')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
@@ -191,26 +191,26 @@ test('logout limpa rascunho e criacao incerta antes da proxima conta', async ({ 
   const api = await setup(page)
   api.dropNextOrderResponse = true
   await add(page)
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Não foi possível conectar')
   await page.getByRole('button', { name: 'Sair', exact: true }).click()
   await page.getByLabel('E-mail', { exact: true }).fill(bruno.email)
   await page.getByLabel('Senha', { exact: true }).fill('a-unique-business-passphrase')
   await page.getByRole('button', { name: 'Entrar no workspace', exact: true }).click()
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await expect(page.getByLabel('Quantidade de Produto Norte')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Confirmar mesmo rascunho', exact: true })).toHaveCount(0)
   expect(writes(api)).toHaveLength(1)
 })
 
-test('valores grandes permanecem exatos na exibicao do pedido', async ({ page }) => {
+test('valores grandes permanecem exatos na exibicao da venda', async ({ page }) => {
   const api = await setup(page)
   api.products.north[0].price = '9999999999.99'
   await add(page)
   await page.getByLabel('Quantidade de Produto Norte').fill('2147483647')
   await save(page)
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 21.474.836.469.978.525.163,53')
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 21.474.836.469.978.525.163,53')
 })
 
 test('lista atrasada de outra loja nao reaparece e revogacao bloqueia confirmacao', async ({ page }) => {
@@ -224,18 +224,18 @@ test('lista atrasada de outra loja nao reaparece e revogacao bloqueia confirmaca
   await page.getByLabel('Loja ativa').selectOption('south')
   let release
   api.holdOrders.south = new Promise(resolve => { release = resolve })
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await expect.poll(() => api.calls.some(call => call.path === '/api/stores/south/orders')).toBe(true)
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await expect(page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await expect(page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true })).toBeVisible()
   release()
-  await expect(page.getByRole('heading', { name: 'Pedidos internos — Loja Sul', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Vendas — Loja Sul', exact: true })).toHaveCount(0)
 })
 
 async function openCancellation(page, reason = 'Desistencia interna') {
-  const cancel = page.getByRole('button', { name: 'Cancelar pedido', exact: true })
-  if (!(await cancel.isVisible())) await page.getByRole('button', { name: /^Ver pedido/ }).first().click()
+  const cancel = page.getByRole('button', { name: 'Cancelar venda', exact: true })
+  if (!(await cancel.isVisible())) await page.getByRole('button', { name: /^Ver venda/ }).first().click()
   await cancel.click()
   await page.getByLabel('Motivo do cancelamento', { exact: true }).fill(reason)
 }
@@ -253,30 +253,30 @@ test('gerente cancela confirmado, devolve estoque e preserva valores e auditoria
   await expect(page.getByText('Saldo atual:')).toContainText('7 unidades')
   await orders(page)
   await openCancellation(page, '  Desistencia interna  ')
-  await expect(page.getByRole('form', { name: 'Cancelar pedido', exact: true })).toContainText('devolverá integralmente')
+  await expect(page.getByRole('form', { name: 'Cancelar venda', exact: true })).toContainText('devolverá integralmente')
   expect(cancellations(api)).toHaveLength(0)
   await page.getByRole('button', { name: 'Confirmar cancelamento definitivo', exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Cancelado')
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 0,30')
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 0,30')
   await viewStock(page, 'Produto Norte')
   await expect(page.getByText('Saldo atual:')).toContainText('10 unidades')
   await orders(page)
-  await page.getByRole('button', { name: /^Ver pedido/ }).first().click()
+  await page.getByRole('button', { name: /^Ver venda/ }).first().click()
   await expect(page.getByText('Motivo: Desistencia interna', { exact: true })).toBeVisible()
   await expect(page.getByText('Estoque devolvido integralmente.', { exact: false })).toBeVisible()
   expect(cancellations(api)[0].body).toEqual({ reason: 'Desistencia interna' })
   expect(cancellations(api)[0].headers['x-csrf-token']).toBe('test-csrf')
   expect(api.stockHistory['north/one']).toHaveLength(2)
   expect(api.stockHistory['north/one'][0]).toMatchObject({
-    type: 'IN', quantity: 3, reason: `Cancelamento do pedido ${api.orders.north[0].summary.id}`, userId: marina.id,
+    type: 'IN', quantity: 3, reason: `Cancelamento da venda ${api.orders.north[0].summary.id}`, userId: marina.id,
   })
   await page.reload()
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Cancelado')
-  await expect(page.getByRole('button', { name: 'Cancelar pedido', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Confirmar pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Cancelar venda', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Confirmar venda', exact: true })).toHaveCount(0)
 })
 
 test('cancelamento de rascunho exige motivo e segundo passo, sem movimentar estoque', async ({ page }) => {
@@ -288,8 +288,8 @@ test('cancelamento de rascunho exige motivo e segundo passo, sem movimentar esto
   await page.getByRole('button', { name: 'Confirmar cancelamento definitivo', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('motivo de cancelamento de 2 a 500')
   expect(cancellations(api)).toHaveLength(0)
-  await page.getByRole('button', { name: 'Manter pedido', exact: true }).click()
-  await expect(page.getByRole('form', { name: 'Cancelar pedido', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Manter venda', exact: true }).click()
+  await expect(page.getByRole('form', { name: 'Cancelar venda', exact: true })).toHaveCount(0)
   await openCancellation(page, 'Rascunho duplicado')
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toHaveAttribute('maxlength', '500')
   await page.getByRole('button', { name: 'Confirmar cancelamento definitivo', exact: true }).click()
@@ -319,7 +319,7 @@ test('cancelamento com resposta perdida permite repetir mesmo motivo sem duplica
   expect(api.stock['north/one']).toBe(10)
 })
 
-test('cancelamento incerto preserva motivo por pedido e loja sem repetir POST automaticamente', async ({ page }) => {
+test('cancelamento incerto preserva motivo por venda e loja sem repetir POST automaticamente', async ({ page }) => {
   const api = await setup(page)
   await add(page)
   await save(page)
@@ -328,14 +328,14 @@ test('cancelamento incerto preserva motivo por pedido e loja sem repetir POST au
   await page.getByRole('button', { name: 'Confirmar cancelamento definitivo', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Cancelamento recusado')
   await page.getByLabel('Loja ativa').selectOption('south')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toHaveCount(0)
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toHaveValue('Motivo preservado')
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Confirmar pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Confirmar venda', exact: true })).toHaveCount(0)
   expect(cancellations(api)).toHaveLength(1)
   api.cancelOrderStatus = 200
   await page.getByRole('button', { name: 'Repetir mesmo cancelamento', exact: true }).click()
@@ -379,10 +379,10 @@ test('revogacao de permissao recusa cancelamento e STAFF apenas consulta auditor
     cancelledAt: new Date().toISOString(), cancellationReason: 'Cancelado pelo gerente' })
   await page.getByLabel('Loja ativa').selectOption('south')
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Motivo: Cancelado pelo gerente', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Cancelar pedido', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Cancelar venda', exact: true })).toHaveCount(0)
 })
 
 test('resposta tardia do cancelamento nao interfere na loja ativa', async ({ page }) => {
@@ -394,15 +394,15 @@ test('resposta tardia do cancelamento nao interfere na loja ativa', async ({ pag
   api.holdCancelResponse = new Promise(resolve => { release = resolve })
   await page.getByRole('button', { name: 'Confirmar cancelamento definitivo', exact: true }).click()
   await expect.poll(() => cancellations(api).length).toBe(1)
-  await expect(page.getByRole('button', { name: 'Cancelando pedido...', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Cancelanda venda...', exact: true })).toBeDisabled()
   await page.getByLabel('Loja ativa').selectOption('south')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   release()
-  await expect(page.getByText('Nenhum pedido nesta página.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Nenhuma venda nesta página.', { exact: true })).toBeVisible()
   await expect(page.getByText('Motivo: Desistencia interna', { exact: true })).toHaveCount(0)
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Cancelado')
 })
 
@@ -420,15 +420,15 @@ test('logout descarta cancelamento incerto antes da proxima conta', async ({ pag
   await page.getByLabel('Senha', { exact: true }).fill('a-unique-business-passphrase')
   await page.getByRole('button', { name: 'Entrar no workspace', exact: true }).click()
   await page.getByLabel('Loja ativa').selectOption('north')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
-  await page.getByRole('button', { name: `Ver pedido ${api.orders.north[0].summary.id}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByRole('button', { name: 'Repetir mesmo cancelamento', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Cancelar pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Cancelar venda', exact: true }).click()
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toHaveValue('')
   expect(cancellations(api)).toHaveLength(1)
 })
 
-test('atualizar pedido apos resposta perdida recupera situacao e estoque sem novo POST', async ({ page }) => {
+test('atualizar venda apos resposta perdida recupera situacao e estoque sem novo POST', async ({ page }) => {
   const api = await setup(page)
   await viewStock(page, 'Produto Norte')
   await add(page)
@@ -441,7 +441,7 @@ test('atualizar pedido apos resposta perdida recupera situacao e estoque sem nov
   api.dropNextCancelResponse = true
   await page.getByRole('button', { name: 'Confirmar cancelamento definitivo', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Não foi possível conectar')
-  await page.getByRole('button', { name: 'Atualizar pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Atualizar venda', exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Cancelado')
   await viewStock(page, 'Produto Norte')
   await expect(page.getByText('Saldo atual:')).toContainText('10 unidades')
@@ -462,31 +462,31 @@ test('venda de balcao envia cliente, vendedor, frete e desconto e mostra totais 
   await page.getByRole('combobox', { name: 'Vendedor', exact: true }).selectOption('s-1')
   await page.getByLabel('Frete (R$)').fill('10,00')
   await page.getByLabel('Desconto em Outro Norte (R$)').fill('5,80')
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
   await expect(page.getByText('Cliente:', { exact: false }).last()).toContainText('Maria Cliente')
-  await expect(page.getByText('Total do pedido:')).toContainText('R$ 44,00')
+  await expect(page.getByText('Total da venda:')).toContainText('R$ 44,00')
   await expect(page.getByText('Frete: R$ 10,00')).toBeVisible()
   expect(writes(api)[0].body).toMatchObject({ customerId: 'c-1', salespersonId: 's-1', freight: '10.00',
     items: [{ productId: 'two', quantity: '2', discount: '5.80' }] })
 })
 
-test('frete ou desconto invalido nao envia o pedido', async ({ page }) => {
+test('frete ou desconto invalido nao envia a venda', async ({ page }) => {
   const api = await setup(page, 'MANAGER')
   await add(page)
   await orders(page)
   await page.getByLabel('Frete (R$)').fill('1,001')
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('duas casas decimais')
   expect(writes(api)).toHaveLength(0)
 })
 
-test('item pode sair do estoque de outra loja e o pedido mostra a loja de saida', async ({ page }) => {
+test('item pode sair do estoque de outra loja e a venda mostra a loja de saida', async ({ page }) => {
   const api = await setup(page, 'MANAGER')
   await add(page)
   await orders(page)
   await page.getByRole('combobox', { name: 'Saída do estoque de Produto Norte' }).selectOption({ label: 'Loja Sul' })
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
   await expect(page.getByText('Saída do estoque: Loja Sul')).toBeVisible()
   expect(writes(api)[0].body.items[0]).toMatchObject({ productId: 'one', exitStoreId: 'south' })
@@ -496,7 +496,7 @@ test('sem loja de saida escolhida o item nao envia exitStoreId e a linha nao mos
   const api = await setup(page, 'MANAGER')
   await add(page)
   await orders(page)
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
   await expect(page.getByText('Saída do estoque:', { exact: false })).toHaveCount(0)
   expect(writes(api)[0].body.items[0]).not.toHaveProperty('exitStoreId')
@@ -504,7 +504,7 @@ test('sem loja de saida escolhida o item nao envia exitStoreId e a linha nao mos
 
 test('venda rapida: busca por codigo, total estimado, numero da venda e filtros', async ({ page }) => {
   const api = await setup(page, 'MANAGER')
-  await page.getByRole('button', { name: 'Pedidos da loja', exact: true }).click()
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   const search = page.getByLabel('Adicionar produto', { exact: true })
   await search.fill('p2')
   await search.press('Enter')
@@ -516,16 +516,16 @@ test('venda rapida: busca por codigo, total estimado, numero da venda e filtros'
   await page.getByLabel('Frete (R$)').fill('10,20')
   await expect(page.getByText('Total estimado:')).toContainText('R$ 50,00')
   await search.fill('Produto')
-  await page.getByRole('button', { name: 'Incluir Produto Norte no pedido', exact: true }).click()
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Incluir Produto Norte na venda', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Venda nº 1', exact: true })).toBeVisible()
   expect(writes(api)[0].body.items).toHaveLength(2)
   await page.keyboard.press('Escape')
   await expect(page.getByText('Venda nº 1', { exact: false }).first()).toBeVisible()
   await page.getByLabel('Buscar venda').fill('7')
-  await expect(page.getByText('Nenhum pedido nesta página.')).toBeVisible()
+  await expect(page.getByText('Nenhuma venda nesta página.')).toBeVisible()
   await page.getByLabel('Buscar venda').fill('1')
-  await expect(page.getByRole('button', { name: /^Ver pedido/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Ver venda/ })).toBeVisible()
   await page.getByRole('combobox', { name: /^Situação/ }).selectOption('CANCELLED')
-  await expect(page.getByText('Nenhum pedido nesta página.')).toBeVisible()
+  await expect(page.getByText('Nenhuma venda nesta página.')).toBeVisible()
 })

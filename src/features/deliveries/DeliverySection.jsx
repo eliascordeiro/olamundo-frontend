@@ -57,7 +57,7 @@ function DeliveryForm({ userId, store, order, delivery, assemblers, onDone }) {
         {order.summary.customerId
           ? <AddressSelect userId={userId} store={store} customerId={order.summary.customerId} value={values.addressId}
             onChange={addressId => set({ addressId })} />
-          : <p className="catalog-hint">Pedido sem cliente: entrega sem endereço (retirada).</p>}
+          : <p className="catalog-hint">Venda sem cliente: entrega sem endereço (retirada).</p>}
         <label className="delivery-check"><input type="checkbox" checked={values.assemblyRequired}
           onChange={event => set({ assemblyRequired: event.target.checked })} /> Tem montagem</label>
         {values.assemblyRequired && <>
@@ -101,18 +101,18 @@ export default function DeliverySection({ userId, store, order }) {
   }
 
   if (!current) {
-    return <section className="delivery-section" aria-label="Entrega do pedido">
+    return <section className="delivery-section" aria-label="Entrega da venda">
       <h4>Entrega</h4>
       {canWrite ? <DeliveryForm userId={userId} store={store} order={order} delivery={null} assemblers={assemblers.data}
         onDone={() => {}} /> : <p className="catalog-hint">Entrega ainda não agendada.</p>}
     </section>
   }
   if (editing && canWrite && current.status === 'SCHEDULED') {
-    return <section className="delivery-section" aria-label="Entrega do pedido"><h4>Entrega</h4>
+    return <section className="delivery-section" aria-label="Entrega da venda"><h4>Entrega</h4>
       <DeliveryForm userId={userId} store={store} order={order} delivery={current} assemblers={assemblers.data}
         onDone={() => setEditing(false)} /></section>
   }
-  return <section className="delivery-section" aria-label="Entrega do pedido">
+  return <section className="delivery-section" aria-label="Entrega da venda">
     <h4>Entrega</h4>
     <p><strong>{deliveryStatusNames[current.status]}</strong> · {isoDate(current.scheduledDate)} · {addressLine(current)}</p>
     <p>{assemblyStatusNames[current.assemblyStatus]}{current.assemblerName && ` · ${current.assemblerName}`}

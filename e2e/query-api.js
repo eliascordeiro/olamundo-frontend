@@ -169,10 +169,10 @@ export async function mockQueryApi(page, { user = null } = {}) {
       const order = orders.find(item => item.summary.id === orderId)
       if (method === 'GET') {
         if (orderId) {
-          if (state.orderStatus[orderId]) return respond(state.orderStatus[orderId], { message: 'Falha ao consultar pedido.' })
-          return order ? respond(200, order) : respond(404, { message: 'Pedido nao encontrado.' })
+          if (state.orderStatus[orderId]) return respond(state.orderStatus[orderId], { message: 'Falha ao consultar venda.' })
+          return order ? respond(200, order) : respond(404, { message: 'Venda nao encontrado.' })
         }
-        if (state.ordersStatus[storeId]) return respond(state.ordersStatus[storeId], { message: 'Falha ao listar pedidos.' })
+        if (state.ordersStatus[storeId]) return respond(state.ordersStatus[storeId], { message: 'Falha ao listar vendas.' })
         const wanted = url.searchParams.get('status')
         const term = (url.searchParams.get('q') ?? '').toLowerCase()
         const snapshot = slice(orders.map(item => item.summary).filter(item => (!wanted || item.status === wanted)
@@ -184,7 +184,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
         if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
         if (orderId && !['OWNER', 'MANAGER'].includes(store.role)) return respond(403, { message: 'Acesso negado.' })
         if (!orderId) {
-          if (state.createOrderStatus !== 200) return respond(state.createOrderStatus, { message: 'Criacao de pedido recusada.' })
+          if (state.createOrderStatus !== 200) return respond(state.createOrderStatus, { message: 'Criacao de venda recusada.' })
           const body = request.postDataJSON()
           const previous = orders.find(item => item.summary.id === body.requestId)
           if (previous) return respond(200, previous)
@@ -219,13 +219,13 @@ export async function mockQueryApi(page, { user = null } = {}) {
           return respond(200, saved)
         }
         if (action === '/cancel') {
-          if (!order) return respond(404, { message: 'Pedido nao encontrado.' })
+          if (!order) return respond(404, { message: 'Venda nao encontrado.' })
           if (state.cancelOrderStatus !== 200) return respond(state.cancelOrderStatus, { message: 'Cancelamento recusado.' })
           const reason = request.postDataJSON().reason?.trim()
           if (!reason || reason.length < 2 || reason.length > 500) return respond(400, { message: 'Motivo invalido.' })
           if (order.summary.status === 'CANCELLED') {
             return reason === order.summary.cancellationReason ? respond(200, order)
-              : respond(409, { message: 'Pedido ja cancelado com outro motivo. Consulte o pedido.' })
+              : respond(409, { message: 'Venda ja cancelado com outro motivo. Consulte a venda.' })
           }
           if (order.summary.status === 'CONFIRMED') {
             if (order.items.some(item => (state.stock[`${storeId}/${item.productId}`] ?? 0) + item.quantity > 2147483647)) {
@@ -237,7 +237,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
               state.stockHistory[key] ??= []
               state.stockHistory[key].unshift({ id: crypto.randomUUID(), storeId, productId: item.productId,
                 type: 'IN', quantity: item.quantity, balanceAfter: state.stock[key],
-                reason: `Cancelamento do pedido ${orderId}`, userId: state.user.id,
+                reason: `Cancelamento da venda ${orderId}`, userId: state.user.id,
                 createdAt: new Date().toISOString() })
             }
           }
@@ -251,9 +251,9 @@ export async function mockQueryApi(page, { user = null } = {}) {
           return respond(200, order)
         }
         if (action === '/confirm') {
-          if (!order) return respond(404, { message: 'Pedido nao encontrado.' })
+          if (!order) return respond(404, { message: 'Venda nao encontrado.' })
           if (state.confirmOrderStatus !== 200) return respond(state.confirmOrderStatus, { message: 'Confirmacao recusada.' })
-          if (order.summary.status === 'CANCELLED') return respond(409, { message: 'Pedido cancelado nao pode ser confirmado.' })
+          if (order.summary.status === 'CANCELLED') return respond(409, { message: 'Venda cancelado nao pode ser confirmado.' })
           if (order.summary.status !== 'CONFIRMED') {
             if (order.items.some(item => (state.stock[`${storeId}/${item.productId}`] ?? 0) < item.quantity)) {
               return respond(409, { message: 'Saldo insuficiente para esta saida.' })
@@ -264,7 +264,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
               state.stockHistory[key] ??= []
               state.stockHistory[key].unshift({ id: crypto.randomUUID(), storeId, productId: item.productId,
                 type: 'OUT', quantity: item.quantity, balanceAfter: state.stock[key],
-                reason: `Confirmacao do pedido ${orderId}`, userId: state.user.id,
+                reason: `Confirmacao da venda ${orderId}`, userId: state.user.id,
                 createdAt: new Date().toISOString() })
             }
             order.summary.status = 'CONFIRMED'

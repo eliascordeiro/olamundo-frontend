@@ -20,9 +20,9 @@ async function setup(page, role = 'MANAGER') {
 
 async function draftOrder(page) {
   await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
-  await page.getByRole('button', { name: 'Adicionar Outro Norte ao pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Adicionar Outro Norte à venda', exact: true }).click()
   await page.getByRole('combobox', { name: 'Cliente', exact: true }).selectOption('c-1')
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Rascunho')
 }
 
@@ -99,15 +99,15 @@ test('colaborador consulta contas a receber sem botao de baixa', async ({ page }
   await expect(page.getByRole('button', { name: /Dar baixa/ })).toHaveCount(0)
 })
 
-test('colaborador cria o pedido e registra pagamentos, mas nao confirma nem cancela', async ({ page }) => {
+test('colaborador cria a venda e registra pagamentos, mas nao confirma nem cancela', async ({ page }) => {
   const api = await setup(page, 'STAFF')
   await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
-  await page.getByRole('button', { name: 'Adicionar Outro Norte ao pedido', exact: true }).click()
-  await page.getByRole('button', { name: 'Salvar rascunho do pedido', exact: true }).click()
+  await page.getByRole('button', { name: 'Adicionar Outro Norte à venda', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Situação:', { exact: false })).toContainText('Rascunho')
-  await expect(dialog.getByRole('button', { name: 'Confirmar pedido', exact: true })).toHaveCount(0)
-  await expect(dialog.getByRole('button', { name: 'Cancelar pedido', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Confirmar venda', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Cancelar venda', exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Adicionar pagamento', exact: true }).click()
   await dialog.getByRole('combobox', { name: 'Forma de pagamento 1' }).selectOption('m-pix')
   await dialog.getByLabel('Valor 1 (R$)').fill('100,00')

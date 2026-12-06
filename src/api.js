@@ -38,7 +38,7 @@ async function request(path, options = {}) {
   if (!response.ok) {
     let message = STATUS_MESSAGES[response.status]
       ?? (response.status >= 500
-        ? 'O servidor teve um problema ao processar o pedido. Tente novamente em instantes.'
+        ? 'O servidor teve um problema ao processar a venda. Tente novamente em instantes.'
         : `Não foi possível concluir a solicitação (${response.status}).`)
     if (response.headers.get('content-type')?.includes('application/json')) {
       const body = await response.json()

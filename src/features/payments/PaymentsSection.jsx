@@ -49,19 +49,19 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
       })
     }
     if (paid > serverCents(total)) {
-      setError('A soma dos pagamentos excede o total do pedido.')
+      setError('A soma dos pagamentos excede o total da venda.')
       return
     }
     try {
       await mutation.mutateAsync(payments)
-      setNotice('Pagamentos salvos. Eles precisam fechar com o total para confirmar o pedido.')
+      setNotice('Pagamentos salvos. Eles precisam fechar com o total para confirmar a venda.')
     } catch (err) { setError(err.message) }
   }
 
-  return <form className="payments-editor" onSubmit={submit} aria-label="Pagamentos do pedido">
+  return <form className="payments-editor" onSubmit={submit} aria-label="Pagamentos da venda">
     <h4>Pagamentos</h4>
     <fieldset disabled={mutation.isPending}>
-      {rows.length === 0 && <p className="catalog-hint">Nenhum pagamento registrado. Sem pagamentos o pedido pode ser confirmado, mas
+      {rows.length === 0 && <p className="catalog-hint">Nenhum pagamento registrado. Sem pagamentos a venda pode ser confirmado, mas
         o recebimento não será controlado.</p>}
       {rows.map((row, index) => {
         const method = methodOf(row.methodId)
@@ -114,9 +114,9 @@ export default function PaymentsSection({ userId, store, order }) {
   if (methods.isError) return <QueryError query={methods} label="Não foi possível carregar as formas de pagamento" />
 
   if (!canWrite || summary.status !== 'DRAFT') {
-    return <section className="payments-readonly" aria-label="Pagamentos do pedido">
+    return <section className="payments-readonly" aria-label="Pagamentos da venda">
       <h4>Pagamentos</h4>
-      {payments.data.length === 0 ? <p className="catalog-hint">Nenhum pagamento registrado neste pedido.</p>
+      {payments.data.length === 0 ? <p className="catalog-hint">Nenhum pagamento registrado nesta venda.</p>
         : <ul>{payments.data.map(payment => <li key={payment.id}>
           <strong>{payment.methodName}</strong> · {money(payment.amount)}
           {payment.installments > 1 && ` em ${payment.installments}x`}
