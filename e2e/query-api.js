@@ -44,6 +44,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
     receivables: [],
     payables: [],
     goodsReceipts: [],
+    purchaseOrders: [],
     suppliers: [],
     assemblers: [],
     addresses: [],
@@ -114,6 +115,44 @@ export async function mockQueryApi(page, { user = null } = {}) {
       const term = (url.searchParams.get('q') ?? '').toLowerCase()
       return respond(200, slice(state.suppliers.filter(item => item.name.toLowerCase().includes(term))))
     }
+    const ordersRoute = path.match(/^\/api\/stores\/([^/]+)\/purchase-orders(?:\/([^/]+)(\/cancel)?)?$/)
+    if (ordersRoute) {
+      const [, storeId, orderId, cancel] = ordersRoute
+      if (method === 'GET' && !orderId) {
+        const status = url.searchParams.get('status')
+        const supplier = url.searchParams.get('supplierId')
+        const term = (url.searchParams.get('q') ?? '').toLowerCase()
+        return respond(200, slice(state.purchaseOrders.filter(item => (!status || item.status === status)
+          && (url.searchParams.get('pending') !== 'true' || ['OPEN', 'PARTIAL'].includes(item.status))
+          && (!supplier || item.supplierId === supplier)
+          && (!term || String(item.number) === term || item.supplierName.toLowerCase().includes(term)))))
+      }
+      if (method === 'GET') {
+        const found = state.purchaseOrders.find(item => item.id === orderId)
+        return found ? respond(200, found) : respond(404, { message: 'Pedido nao encontrado.' })
+      }
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      if (!orderId) {
+        const supplier = state.suppliers.find(item => item.id === body.supplierId)
+        const lines = body.lines.map((line, index) => {
+          const product = state.products[storeId].find(item => item.id === line.productId)
+          return { lineNo: index + 1, productId: product.id, productName: product.name, sku: product.sku, quantity: line.quantity,
+            unitCost: line.unitCost, lineTotal: ((Math.round(Number(line.unitCost) * 100) * line.quantity) / 100).toFixed(2),
+            receivedQuantity: 0, pendingQuantity: line.quantity }
+        })
+        const total = lines.reduce((sum, line) => sum + Math.round(Number(line.lineTotal) * 100), 0)
+        const order = { id: body.requestId, storeId, number: state.purchaseOrders.length + 1, supplierId: body.supplierId,
+          supplierName: supplier.name, orderDate: '2030-01-01', expectedDate: body.expectedDate, status: 'OPEN',
+          total: (total / 100).toFixed(2), notes: body.notes ?? null, cancelReason: null, version: 0, lines }
+        state.purchaseOrders.unshift(order)
+        return respond(200, order)
+      }
+      const found = state.purchaseOrders.find(item => item.id === orderId)
+      if (!found) return respond(404, { message: 'Pedido nao encontrado.' })
+      if (cancel) Object.assign(found, { status: 'CANCELLED', cancelReason: body.reason, version: found.version + 1 })
+      return respond(200, found)
+    }
     const receiptsRoute = path.match(/^\/api\/stores\/([^/]+)\/goods-receipts(?:\/([^/]+)(\/cancel)?)?$/)
     if (receiptsRoute) {
       const [, storeId, receiptId, cancel] = receiptsRoute
@@ -144,6 +183,16 @@ export async function mockQueryApi(page, { user = null } = {}) {
           notes: body.notes ?? null, cancelReason: null, version: 0, lines, payables: body.payment ? Array.from({ length: body.payment.installments },
             (_, index) => ({ id: crypto.randomUUID(), installment: index + 1, installments: body.payment.installments,
               amount: (total / 100 / body.payment.installments).toFixed(2), dueDate: body.payment.firstDueDate, status: 'OPEN' })) : [] }
+        const linkedOrder = state.purchaseOrders.find(item => item.id === body.purchaseOrderId)
+        if (linkedOrder) {
+          Object.assign(receipt, { purchaseOrderId: linkedOrder.id, purchaseOrderNumber: linkedOrder.number })
+          for (const line of body.lines) {
+            const orderLine = linkedOrder.lines.find(item => item.productId === line.productId)
+            orderLine.receivedQuantity += line.quantity
+            orderLine.pendingQuantity -= line.quantity
+          }
+          linkedOrder.status = linkedOrder.lines.every(item => item.pendingQuantity === 0) ? 'RECEIVED' : 'PARTIAL'
+        }
         state.goodsReceipts.unshift(receipt)
         return respond(200, receipt)
       }

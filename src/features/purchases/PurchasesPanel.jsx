@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
@@ -7,13 +7,14 @@ import QueryError from '../../components/QueryError'
 import { useProductSearch } from '../catalog/queries'
 import { fromCents, isoDate, money, plainDecimal, toCents } from '../payments/format'
 import { useSuppliers } from '../suppliers/queries'
-import { useCancelGoodsReceipt, useCreateGoodsReceipt, useGoodsReceipt, useGoodsReceipts } from './queries'
+import { useCancelGoodsReceipt, useCreateGoodsReceipt, useGoodsReceipt, useGoodsReceipts, usePurchaseOrder, usePurchaseOrders } from './queries'
+import PurchaseOrdersView from './PurchaseOrdersView'
 import '../payments/payments.css'
 import '../customers/customers.css'
 
 const statusNames = { POSTED: 'Lançada', CANCELLED: 'Cancelada' }
 const today = () => new Date().toLocaleDateString('sv-SE')
-const emptyForm = () => ({ supplierId: '', documentNumber: '', documentDate: today(), notes: '', pay: false, installments: '1', firstDueDate: '' })
+const emptyForm = () => ({ supplierId: '', purchaseOrderId: '', documentNumber: '', documentDate: today(), notes: '', pay: false, installments: '1', firstDueDate: '' })
 
 function lineCents(line) {
   const unit = toCents(line.unitCost)
@@ -29,11 +30,23 @@ function NewReceipt({ userId, store, onCreated }) {
   const [supplierTerm, setSupplierTerm] = useState('')
   const [productSearch, setProductSearch] = useState('')
   const [error, setError] = useState('')
+  const appliedOrder = useRef('')
   const pending = creation.pendingOperation
   const suppliers = useSuppliers(userId, store.id, supplierTerm, 0)
   const found = useProductSearch(userId, store.id, productSearch.trim())
+  const pendingOrders = usePurchaseOrders(userId, store.id, { pending: true, supplierId: form.supplierId }, Boolean(form.supplierId))
+  const chosenOrder = usePurchaseOrder(userId, store.id, form.purchaseOrderId)
   const dirty = lines.length > 0 || form.documentNumber !== '' || form.supplierId !== ''
   useUnsavedGuard(dirty)
+
+  useEffect(() => {
+    const order = chosenOrder.data
+    if (!form.purchaseOrderId) { appliedOrder.current = ''; return }
+    if (!order || order.id !== form.purchaseOrderId || appliedOrder.current === order.id) return
+    appliedOrder.current = order.id
+    setLines(order.lines.filter(line => line.pendingQuantity > 0).map(line => ({ productId: line.productId, name: line.productName,
+      sku: line.sku, quantity: String(line.pendingQuantity), unitCost: String(line.unitCost).replace('.', ',') })))
+  }, [chosenOrder.data, form.purchaseOrderId])
 
   useEffect(() => {
     const next = supplierSearch.trim()
@@ -79,6 +92,7 @@ function NewReceipt({ userId, store, onCreated }) {
         ...(form.notes.trim() && { notes: form.notes.trim() }),
         lines: lines.map(line => ({ productId: line.productId, quantity: Number(line.quantity), unitCost: plainDecimal(toCents(line.unitCost)) })),
         ...(form.pay && { payment: { installments: Number(form.installments), firstDueDate: form.firstDueDate } }),
+        ...(form.purchaseOrderId && { purchaseOrderId: form.purchaseOrderId }),
       })
       setForm(emptyForm())
       setLines([])
@@ -102,10 +116,15 @@ function NewReceipt({ userId, store, onCreated }) {
         <label>Buscar fornecedor
           <input type="search" maxLength={100} value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} /></label>
         <label>Fornecedor
-          <select aria-label="Fornecedor" value={form.supplierId} onChange={event => set('supplierId', event.target.value)}>
+          <select aria-label="Fornecedor" value={form.supplierId} onChange={event => setForm(previous => ({ ...previous, supplierId: event.target.value, purchaseOrderId: '' }))}>
             <option value="">Escolha...</option>
             {(suppliers.data?.content ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
+        {form.supplierId && (pendingOrders.data?.content.length ?? 0) > 0 && <label>Pedido de compra
+          <select aria-label="Pedido de compra" value={form.purchaseOrderId} onChange={event => { set('purchaseOrderId', event.target.value); if (!event.target.value) setLines([]) }}>
+            <option value="">Sem pedido</option>
+            {pendingOrders.data.content.map(order => <option key={order.id} value={order.id}>Pedido nº {order.number} · previsão {isoDate(order.expectedDate)}</option>)}
+          </select></label>}
         <label>Número da nota
           <input maxLength={30} value={form.documentNumber} onChange={event => set('documentNumber', event.target.value)} /></label>
         <label>Data da nota
@@ -170,7 +189,7 @@ function Detail({ userId, store, id, onCancelled }) {
   const receipt = query.data
   return <section aria-label={`Entrada NF ${receipt.documentNumber}`}>
     <p><strong>NF {receipt.documentNumber}</strong> · {receipt.supplierName} · {isoDate(receipt.documentDate)} · {statusNames[receipt.status]}</p>
-    <p>Total {money(receipt.total)}{receipt.notes && ` · ${receipt.notes}`}</p>
+    <p>Total {money(receipt.total)}{receipt.notes && ` · ${receipt.notes}`}{receipt.purchaseOrderNumber && ` · Pedido nº ${receipt.purchaseOrderNumber}`}</p>
     {receipt.status === 'CANCELLED' && <p className="catalog-hint">Cancelada: {receipt.cancelReason}</p>}
     <ul className="receivables-list" aria-label="Itens da entrada">{receipt.lines.map(line => <li key={line.lineNo} className="receivable">
       <div className="receivable-main"><strong>{line.productName}</strong>
@@ -201,6 +220,7 @@ export default function PurchasesPanel({ userId, store }) {
   const [page, setPage] = useState(0)
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState('')
+  const [view, setView] = useState('receipts')
   const notify = useToast()
   const receipts = useGoodsReceipts(userId, store.id, status, query, page, canWrite)
 
@@ -222,6 +242,13 @@ export default function PurchasesPanel({ userId, store }) {
     <div className="catalog-heading"><div><span className="section-eyebrow">ENTRADA DE MERCADORIA</span><h2>Compras</h2>
       <p>Notas recebidas dos fornecedores: somam ao estoque, atualizam o custo médio e podem gerar as contas a pagar.</p></div>
       <span className="team-icon"><Icon name="truck" size={28} /></span></div>
+    <div className="order-actions">
+      <button type="button" className={view === 'receipts' ? 'primary-button' : 'secondary-button'} aria-pressed={view === 'receipts'}
+        onClick={() => setView('receipts')}>Entradas</button>
+      <button type="button" className={view === 'orders' ? 'primary-button' : 'secondary-button'} aria-pressed={view === 'orders'}
+        onClick={() => setView('orders')}>Pedidos</button>
+    </div>
+    {view === 'orders' ? <PurchaseOrdersView userId={userId} store={store} /> : <>
     <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Lançar entrada</button>
     <label className="receivables-filter">Situação
       <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
@@ -254,5 +281,6 @@ export default function PurchasesPanel({ userId, store }) {
       }} /></Modal>}
     {selectedId && <Modal title="Entrada de mercadoria" onClose={() => setSelectedId('')}>
       <Detail userId={userId} store={store} id={selectedId} onCancelled={() => { notify('Entrada cancelada.'); setSelectedId('') }} /></Modal>}
+    </>}
   </section>
 }
