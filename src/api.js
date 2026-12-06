@@ -151,6 +151,8 @@ export const assembleDelivery = (storeId, orderId, version) => post(`${orderDeli
 const reportsBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
 export const getReport = (storeId, kind, from, to, { signal } = {}) =>
   request(`${reportsBase(storeId)}/reports/${kind}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal })
+export const getCashClosing = (storeId, date, { signal } = {}) =>
+  request(`${reportsBase(storeId)}/reports/cash-closing?date=${encodeURIComponent(date)}`, { signal })
 export const getCommissionRates = (storeId, { signal } = {}) => request(`${reportsBase(storeId)}/commission-rates`, { signal })
 export const setCommissionRate = (storeId, groupId, commission) =>
   post(`${reportsBase(storeId)}/commission-rates/${encodeURIComponent(groupId)}`, { commission })

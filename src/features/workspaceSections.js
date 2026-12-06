@@ -4,6 +4,7 @@ const workspaceSections = [
   { id: 'inventory', label: 'Estoque', icon: 'inventory' },
   { id: 'purchases', label: 'Compras', icon: 'truck' },
   { id: 'orders', label: 'Vendas', icon: 'orders' },
+  { id: 'cash', label: 'Caixa do dia', icon: 'orders' },
   { id: 'deliveries', label: 'Entregas', icon: 'truck' },
   { id: 'receivables', label: 'Contas a receber', icon: 'orders' },
   { id: 'payables', label: 'Contas a pagar', icon: 'orders' },

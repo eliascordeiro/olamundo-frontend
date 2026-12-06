@@ -45,6 +45,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
     payables: [],
     goodsReceipts: [],
     purchaseOrders: [],
+    cashClosings: {},
     suppliers: [],
     assemblers: [],
     addresses: [],
@@ -266,6 +267,12 @@ export async function mockQueryApi(page, { user = null } = {}) {
       if (step === 'deliver') Object.assign(current, { status: 'DELIVERED', version: current.version + 1 })
       if (step === 'assemble') Object.assign(current, { assemblyStatus: 'DONE', version: current.version + 1 })
       return respond(200, current)
+    }
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/reports\/cash-closing$/.test(path)) {
+      const day = url.searchParams.get('date')
+      const none = { count: 0, amount: '0.00' }
+      return respond(200, state.cashClosings[day] ?? { day, sales: none, cancelled: none, drafts: none, receivablesReceived: none,
+        payablesPaid: none, payments: [], immediate: '0.00', cashBalance: '0.00' })
     }
     const reportRoute = path.match(/^\/api\/stores\/[^/]+\/reports\/([^/]+)$/)
     if (reportRoute && method === 'GET') return respond(200, state.reports[reportRoute[1]] ?? [])

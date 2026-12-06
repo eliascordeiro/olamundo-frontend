@@ -17,6 +17,7 @@ import GroupsPanel from '../groups/GroupsPanel'
 import ReceivablesPanel from '../payments/ReceivablesPanel'
 import PayablesPanel from '../payables/PayablesPanel'
 import PurchasesPanel from '../purchases/PurchasesPanel'
+import CashPanel from '../cash/CashPanel'
 import DeliveriesPanel from '../deliveries/DeliveriesPanel'
 import ReportsPanel from '../reports/ReportsPanel'
 import './catalog.css'
@@ -213,6 +214,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   if (section === 'receivables') return <ReceivablesPanel userId={userId} store={store} />
   if (section === 'payables') return <PayablesPanel userId={userId} store={store} />
   if (section === 'purchases') return <PurchasesPanel userId={userId} store={store} />
+  if (section === 'cash') return <CashPanel userId={userId} store={store} />
   if (section === 'deliveries') return <DeliveriesPanel userId={userId} store={store} />
   if (section === 'reports') return <ReportsPanel userId={userId} store={store} />
 
