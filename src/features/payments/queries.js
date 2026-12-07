@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getOrderPayments, getPaymentMethods, getReceivables, payReceivable, replaceOrderPayments } from '../../api'
+import { createPaymentMethod, getFinancingRates, getOrderPayments, getPaymentMethods, getReceivables, payReceivable, replaceOrderPayments,
+  saveFinancingRates, updatePaymentMethod } from '../../api'
 import { sessionKey } from '../../queries'
+import useIdempotentOperation from '../../useIdempotentOperation'
 
 const currentUser = (client, userId) => Boolean(userId) && client.getQueryData(sessionKey)?.id === userId
 const receivablesKey = (userId, storeId) => ['receivables', userId, storeId]
@@ -49,5 +51,45 @@ export function usePayReceivable(userId, storeId) {
   return useMutation({
     mutationFn: ({ id, ...payoff }) => payReceivable(storeId, id, payoff),
     onSuccess: () => client.invalidateQueries({ queryKey: receivablesKey(userId, storeId) }),
+  })
+}
+
+const methodsKey = (userId, storeId) => ['payment-methods', userId, storeId]
+const ratesKey = (userId, storeId, methodId) => ['financing-rates', userId, storeId, methodId]
+
+export function useFinancingRates(userId, storeId, methodId) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ratesKey(userId, storeId, methodId),
+    queryFn: ({ signal }) => getFinancingRates(storeId, methodId, { signal }),
+    enabled: () => Boolean(methodId) && currentUser(client, userId),
+    staleTime: 0,
+  })
+}
+
+export function useSaveFinancingRates(userId, storeId, methodId) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: rates => saveFinancingRates(storeId, methodId, rates),
+    onSuccess: saved => client.setQueryData(ratesKey(userId, storeId, methodId), saved),
+  })
+}
+
+export function useCreatePaymentMethod(userId, storeId) {
+  const client = useQueryClient()
+  return useIdempotentOperation({
+    userId,
+    operationKey: ['payment-method-registration', userId, storeId],
+    mutationKey: ['create-payment-method', userId, storeId],
+    mutationFn: method => createPaymentMethod(storeId, method),
+    onSuccess: () => client.invalidateQueries({ queryKey: methodsKey(userId, storeId) }),
+  })
+}
+
+export function useUpdatePaymentMethod(userId, storeId) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...method }) => updatePaymentMethod(storeId, id, method),
+    onSuccess: () => client.invalidateQueries({ queryKey: methodsKey(userId, storeId) }),
   })
 }

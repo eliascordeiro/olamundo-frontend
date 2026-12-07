@@ -8,6 +8,7 @@ const workspaceSections = [
   { id: 'deliveries', label: 'Entregas', icon: 'truck' },
   { id: 'receivables', label: 'Contas a receber', icon: 'orders' },
   { id: 'payables', label: 'Contas a pagar', icon: 'orders' },
+  { id: 'payment-methods', label: 'Formas de pagamento', icon: 'tag' },
   { id: 'reports', label: 'Relatórios', icon: 'orders' },
   { id: 'customers', label: 'Clientes', icon: 'user' },
   { id: 'suppliers', label: 'Fornecedores', icon: 'truck' },

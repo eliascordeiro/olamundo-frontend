@@ -1,14 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import QueryError from '../../components/QueryError'
+import { describePlan, installmentPlan } from './financing'
 import { fromCents, isoDate, kindNames, money, plainDecimal, serverCents, toCents } from './format'
-import { useOrderPayments, usePaymentMethods, useReplacePayments } from './queries'
+import { useFinancingRates, useOrderPayments, usePaymentMethods, useReplacePayments } from './queries'
 import './payments.css'
 
-const emptyRow = { methodId: '', amount: '', installments: '1', firstDueDate: '', proposal: '', authorizationCode: '' }
+const emptyRow = { methodId: '', amount: '', installments: '1', firstDueDate: '', proposal: '', authorizationCode: '', firstPaymentDays: '' }
 const fromServer = payment => ({
   methodId: payment.methodId, amount: String(payment.amount).replace('.', ','), installments: String(payment.installments),
   firstDueDate: payment.firstDueDate ?? '', proposal: payment.proposal ?? '', authorizationCode: payment.authorizationCode ?? '',
+  firstPaymentDays: payment.firstPaymentDays == null ? '' : String(payment.firstPaymentDays),
 })
+
+// So aparece para formas com tabela de taxas: escolhe o prazo e mostra o que o cliente paga.
+function RateFields({ userId, store, method, row, number, change }) {
+  const query = useFinancingRates(userId, store.id, method.id)
+  const rates = query.data ?? []
+  const days = [...new Set(rates.map(rate => rate.firstPaymentDays))].sort((a, b) => a - b)
+  useEffect(() => {
+    if (days.length > 0 && !days.includes(Number(row.firstPaymentDays))) change({ firstPaymentDays: String(days[0]) })
+  })
+  if (rates.length === 0) return null
+  const cents = toCents(row.amount)
+  const rate = rates.find(item => String(item.firstPaymentDays) === row.firstPaymentDays && String(item.installments) === row.installments)
+  const plan = rate && cents && cents > 0n ? installmentPlan(rate, cents) : null
+  return <>
+    <label>Prazo da 1ª parcela {number}
+      <select value={row.firstPaymentDays} onChange={event => change({ firstPaymentDays: event.target.value })}>
+        {days.map(value => <option key={value} value={value}>{value} dias</option>)}
+      </select></label>
+    <span className="catalog-hint" role="status">{plan ? `Cliente paga ${describePlan(plan)}`
+      : `Sem taxa cadastrada para ${row.installments} parcela(s) neste prazo.`}</span>
+  </>
+}
 
 function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
   const mutation = useReplacePayments(userId, store.id, orderId)
@@ -44,6 +68,7 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
         methodId: method.id, amount: plainDecimal(cents),
         installments: Number(row.installments) || 1,
         ...(method.kind === 'RECEIVABLE' && { firstDueDate: row.firstDueDate }),
+        ...(row.firstPaymentDays !== '' && { firstPaymentDays: Number(row.firstPaymentDays) }),
         ...(row.proposal.trim() && { proposal: row.proposal.trim() }),
         ...(row.authorizationCode.trim() && { authorizationCode: row.authorizationCode.trim() }),
       })
@@ -68,7 +93,7 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
         const number = index + 1
         return <div key={index} className="payment-row">
           <label>Forma de pagamento {number}
-            <select value={row.methodId} onChange={event => change(index, { methodId: event.target.value, installments: '1' })}>
+            <select value={row.methodId} onChange={event => change(index, { methodId: event.target.value, installments: '1', firstPaymentDays: '' })}>
               <option value="">Escolha</option>
               {methods.filter(item => item.active || item.id === row.methodId).map(item =>
                 <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -80,6 +105,8 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
               onChange={event => change(index, { installments: event.target.value })} /></label>}
           {method?.kind === 'RECEIVABLE' && <label>Primeiro vencimento {number}
             <input type="date" value={row.firstDueDate} onChange={event => change(index, { firstDueDate: event.target.value })} /></label>}
+          {method && method.kind !== 'IMMEDIATE' && <RateFields userId={userId} store={store} method={method} row={row} number={number}
+            change={patch => change(index, patch)} />}
           {method?.kind === 'FINANCER' && <>
             <label>Proposta {number}<input maxLength={20} value={row.proposal}
               onChange={event => change(index, { proposal: event.target.value })} /></label>
@@ -122,6 +149,7 @@ export default function PaymentsSection({ userId, store, order }) {
           {payment.installments > 1 && ` em ${payment.installments}x`}
           {payment.firstDueDate && ` · 1º vencimento ${isoDate(payment.firstDueDate)}`}
           {payment.proposal && ` · Proposta ${payment.proposal}`}
+          {payment.customerTotal && ` · Cliente paga ${payment.installments}x ${money(payment.installmentAmount)} (total ${money(payment.customerTotal)})`}
           {payment.authorizationCode && ` · Autorização ${payment.authorizationCode}`}
         </li>)}</ul>}
     </section>

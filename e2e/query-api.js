@@ -40,6 +40,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
     customers: [],
     salespeople: [],
     paymentMethods: [],
+    financingRates: {},
     orderPayments: {},
     receivables: [],
     payables: [],
@@ -85,6 +86,26 @@ export async function mockQueryApi(page, { user = null } = {}) {
         : respond(state.storesStatus, { message: 'Falha ao carregar lojas.' })
     }
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/payment-methods$/.test(path)) return respond(200, state.paymentMethods)
+    if (method === 'POST' && /^\/api\/stores\/[^/]+\/payment-methods$/.test(path)) {
+      const body = request.postDataJSON()
+      const created = { id: crypto.randomUUID(), name: body.name, kind: body.kind, maxInstallments: body.maxInstallments, active: true, version: 0 }
+      state.paymentMethods.push(created)
+      return respond(201, created)
+    }
+    const methodRoute = path.match(/^\/api\/stores\/[^/]+\/payment-methods\/([^/]+)(\/rates)?$/)
+    if (methodRoute) {
+      const found = state.paymentMethods.find(candidate => candidate.id === methodRoute[1])
+      if (!found) return respond(404, { message: 'Forma nao encontrada.' })
+      if (methodRoute[2]) {
+        if (method === 'POST') state.financingRates[found.id] = request.postDataJSON().rates
+        return respond(200, state.financingRates[found.id] ?? [])
+      }
+      if (method === 'POST') {
+        const body = request.postDataJSON()
+        Object.assign(found, { name: body.name, kind: body.kind, maxInstallments: body.maxInstallments, active: body.active, version: found.version + 1 })
+        return respond(200, found)
+      }
+    }
     const paymentsRoute = path.match(/^\/api\/stores\/[^/]+\/orders\/([^/]+)\/payments$/)
     if (paymentsRoute) {
       const orderId = paymentsRoute[1]
@@ -94,7 +115,8 @@ export async function mockQueryApi(page, { user = null } = {}) {
         const found = state.paymentMethods.find(candidate => candidate.id === item.methodId)
         return { id: crypto.randomUUID(), methodId: item.methodId, methodName: found.name, kind: found.kind,
           amount: item.amount, installments: item.installments, firstDueDate: item.firstDueDate ?? null,
-          proposal: item.proposal ?? null, authorizationCode: item.authorizationCode ?? null }
+          proposal: item.proposal ?? null, authorizationCode: item.authorizationCode ?? null,
+          firstPaymentDays: item.firstPaymentDays ?? null }
       })
       state.orderPayments[orderId] = saved
       return respond(200, saved)
