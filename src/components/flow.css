@@ -109,3 +109,8 @@
   .flow-due { grid-template-columns: auto minmax(0, 1fr); }
   .flow-due .flow-actions { grid-column: 1 / -1; }
 }
+.flow-total strong { display: block; }
+.orders-panel .flow-footer { position: static; margin: 0; border: 1px solid var(--b-dce3dd); border-radius: 12px; box-shadow: none; }
+.order-detail .flow-items { padding-left: 0; }
+.order-detail .flow-line { padding: 12px 14px; }
+.orders-panel .flow-items-header h4 { margin: 16px 0 0; }

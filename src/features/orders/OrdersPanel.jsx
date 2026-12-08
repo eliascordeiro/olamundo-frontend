@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { EmptyItems, FlowField, FlowToolbar, ItemsHeader, ProductSearch, QtyStepper, RemoveButton, StatusBadge } from '../../components/flow'
 import Modal from '../../components/Modal'
 import QueryError from '../../components/QueryError'
 import { useProductSearch, useStores } from '../catalog/queries'
@@ -67,23 +68,27 @@ function OrderDetail({ userId, store, orderId }) {
   }
 
   return <section className="order-detail" aria-label={`Detalhes da venda ${summary.id}`}>
-    <h4>Venda nº {summary.number}</h4>
-    <p className="catalog-hint">Código interno: {summary.id}</p>
-    <button type="button" className="inline-button" disabled={order.isFetching || confirmation.sending}
-      onClick={() => { setError(''); order.refresh() }}>Atualizar venda</button>
-    <button type="button" className="inline-button" onClick={() => window.print()}>Imprimir venda</button>
-    <p>Situação: <strong>{statusName(summary.status)}</strong></p>
-    <p>Criado em {date.format(new Date(summary.createdAt))} · Responsável (ID): {summary.createdBy}</p>
-    <p>Cliente: <strong>{summary.customerName ?? 'Consumidor final'}</strong>
-      {summary.salespersonName && <> · Vendedor: <strong>{summary.salespersonName}</strong></>}</p>
-    <ul>{items.map(item => <li key={item.productId}>
-      <strong>{item.productName}</strong> · SKU: {item.sku} · {item.quantity} unidades
+    <div className="flow-detail-head">
+      <div className="flow-items-header"><h4>Venda nº {summary.number}</h4>
+        <StatusBadge negative={summary.status === 'CANCELLED'}>{statusName(summary.status)}</StatusBadge></div>
+      <p>Situação: <strong>{statusName(summary.status)}</strong></p>
+      <p>Cliente: <strong>{summary.customerName ?? 'Consumidor final'}</strong>
+        {summary.salespersonName && <> · Vendedor: <strong>{summary.salespersonName}</strong></>}</p>
+      <p className="flow-hint">Criado em {date.format(new Date(summary.createdAt))} · Responsável (ID): {summary.createdBy} · Código interno: {summary.id}</p>
+      <div className="flow-actions">
+        <button type="button" className="secondary-button" disabled={order.isFetching || confirmation.sending}
+          onClick={() => { setError(''); order.refresh() }}>Atualizar venda</button>
+        <button type="button" className="secondary-button" onClick={() => window.print()}>Imprimir venda</button>
+      </div>
+    </div>
+    <ul className="flow-items">{items.map(item => <li key={item.productId} className="flow-line">
+      <div className="flow-info"><strong>{item.productName}</strong><span>SKU: {item.sku} · {item.quantity} unidades</span>
       <span>Preço unitário: {money(item.unitPrice)}{Number(item.discount) > 0 && ` · Desconto: ${money(item.discount)}`} · Subtotal: {money(item.lineTotal)}</span>
-      {item.exitStoreId && item.exitStoreId !== summary.storeId && <span>Saída do estoque: {item.exitStoreName ?? 'outra loja'}</span>}
+      {item.exitStoreId && item.exitStoreId !== summary.storeId && <span>Saída do estoque: {item.exitStoreName ?? 'outra loja'}</span>}</div>
     </li>)}</ul>
     {Number(summary.freight) > 0 && <p>Frete: {money(summary.freight)}</p>}
     {Number(summary.discount) > 0 && <p>Descontos nos itens: {money(summary.discount)}</p>}
-    <p className="order-total">Total da venda: <strong>{money(summary.total)}</strong></p>
+    <p className="order-total flow-money">Total da venda: <strong>{money(summary.total)}</strong></p>
     {summary.status !== 'CANCELLED' && <PaymentsSection userId={userId} store={store} order={order.data} />}
     {summary.status === 'CONFIRMED' && <DeliverySection userId={userId} store={store} order={order.data} />}
     {summary.status === 'CONFIRMED' && <p role="status">
@@ -174,15 +179,6 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
     setProductSearch('')
   }
 
-  function searchKey(event) {
-    if (event.key !== 'Enter') return
-    event.preventDefault()
-    const results = found.data?.content ?? []
-    const term = productSearch.trim().toLowerCase()
-    const match = results.find(product => product.sku.toLowerCase() === term) ?? (results.length === 1 ? results[0] : null)
-    if (match) addProduct(match)
-  }
-
   const quantityOk = quantity => /^[1-9]\d{0,9}$/.test(quantity)
   const estimate = draft.items.reduce((sum, item) => {
     if (item.price == null || !quantityOk(item.quantity)) return sum
@@ -226,86 +222,91 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
 
   return <section className="orders-panel" aria-label={`Vendas de ${store.name}`}>
     <h3>Vendas — {store.name}</h3>
-    <p className="catalog-hint">Cliente e vendedor são opcionais (consumidor final). O rascunho guarda os preços atuais do catálogo,
+    <p className="flow-hint">Cliente e vendedor são opcionais (consumidor final). O rascunho guarda os preços atuais do catálogo,
       mas não reserva estoque; pagamentos são registrados na venda e a nota fiscal é emitida fora deste módulo. Confira os valores antes de confirmar.</p>
-    <form onSubmit={save} aria-label="Criar venda">
+    <form className="flow-form" onSubmit={save} aria-label="Criar venda">
       <h4>Nova venda</h4>
-      <fieldset disabled={locked}>
-        <div className="order-sale-fields">
-          <label>Buscar cliente<input type="search" maxLength={120} value={customerSearch} placeholder="Nome, CPF/CNPJ ou telefone"
-            onChange={event => setCustomerSearch(event.target.value)} /></label>
-          <label>Cliente<select value={customerId} onChange={event => setCustomerId(event.target.value)}>
-            <option value="">Consumidor final</option>
-            {customerId && !customerOptions.some(customer => customer.id === customerId)
-              && <option value={customerId}>Cliente selecionado</option>}
-            {customerOptions.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-          </select></label>
-          {canWrite ? <label>Vendedor<select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
-            <option value="">Sem vendedor</option>
-            {activeSalespeople.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-          </select></label>
-            : <p className="catalog-hint">A venda é lançada em seu nome. Confirmação e cancelamento ficam com o gerente.</p>}
-          <label>Frete (R$)<input inputMode="decimal" maxLength={13} placeholder="Opcional" value={freight}
-            onChange={event => setFreight(event.target.value)} /></label>
+      <fieldset className="flow-fieldset" disabled={locked}>
+        <div className="flow-section">
+          <h3>Cliente e vendedor</h3>
+          <div className="flow-fields">
+            <FlowField label="Buscar cliente"><input type="search" maxLength={120} value={customerSearch} placeholder="Nome, CPF/CNPJ ou telefone"
+              onChange={event => setCustomerSearch(event.target.value)} /></FlowField>
+            <FlowField label="Cliente"><select value={customerId} onChange={event => setCustomerId(event.target.value)}>
+              <option value="">Consumidor final</option>
+              {customerId && !customerOptions.some(customer => customer.id === customerId)
+                && <option value={customerId}>Cliente selecionado</option>}
+              {customerOptions.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+            </select></FlowField>
+            {canWrite ? <FlowField label="Vendedor"><select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
+              <option value="">Sem vendedor</option>
+              {activeSalespeople.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+            </select></FlowField>
+              : <p className="flow-hint">A venda é lançada em seu nome. Confirmação e cancelamento ficam com o gerente.</p>}
+            <FlowField label="Frete (R$)"><input inputMode="decimal" maxLength={13} placeholder="Opcional" value={freight}
+              onChange={event => setFreight(event.target.value)} /></FlowField>
+          </div>
         </div>
-        <div className="order-quick-add">
-          <label>Adicionar produto<input type="search" maxLength={100} value={productSearch} placeholder="Código (SKU) ou nome; Enter adiciona"
-            onChange={event => setProductSearch(event.target.value)} onKeyDown={searchKey} /></label>
-          {productSearch.trim().length >= 2 && (found.isPending ? <p role="status">Buscando produtos...</p>
-            : found.isError ? <p role="alert">Não foi possível buscar produtos.</p>
-              : found.data.content.length === 0 ? <p role="status">Nenhum produto encontrado.</p>
-                : <ul className="order-search-results" aria-label="Resultados da busca de produtos">{found.data.content.map(product => <li key={product.id}>
-                  <span>{product.name} · SKU: {product.sku} · {money(product.price)}</span>
-                  <button type="button" className="secondary-button" aria-label={`Incluir ${product.name} na venda`}
-                    onClick={() => addProduct(product)}>Incluir</button></li>)}</ul>)}
-        </div>
-        {draft.items.length === 0 ? <p>Busque um produto acima ou use o catálogo para montar a venda.</p>
-          : draft.items.map(item => <div key={item.productId} className="order-draft-item">
-            <span>{item.name} · SKU: {item.sku}{item.price != null && quantityOk(item.quantity)
-              && ` · Subtotal: ${money(centsText(toCents(item.price) * BigInt(item.quantity)))}`}</span>
-            <label>Quantidade de {item.name}<input required inputMode="numeric" maxLength={10} value={item.quantity}
-              onChange={event => draft.setItems(previous => previous.map(line => line.productId === item.productId
-                ? { ...line, quantity: event.target.value } : line))} /></label>
-            <label>Desconto em {item.name} (R$)<input inputMode="decimal" maxLength={13} placeholder="Opcional" value={item.discount ?? ''}
-              onChange={event => draft.setItems(previous => previous.map(line => line.productId === item.productId
-                ? { ...line, discount: event.target.value } : line))} /></label>
-            {otherStores.length > 0 && <label>Saída do estoque de {item.name}
+        <ProductSearch value={productSearch} onChange={setProductSearch} results={found.data?.content} fetching={found.isPending || found.isFetching}
+          onAdd={addProduct} addLabel={product => `Incluir ${product.name} na venda`}
+          isAdded={product => draft.items.some(item => item.productId === product.id)} />
+        <ItemsHeader count={draft.items.length} />
+        {draft.items.length === 0 ? <EmptyItems>Busque um produto acima ou use o catálogo para montar a venda.</EmptyItems>
+          : <ul className="flow-items" aria-label="Itens da venda">{draft.items.map(item => <li key={item.productId} className="flow-item with-cost">
+            <div className="flow-info"><strong>{item.name}</strong>
+              <span>SKU: {item.sku}{item.price != null && ` · ${money(item.price)}`}</span>
+              {item.price != null && quantityOk(item.quantity)
+                && <span className="flow-subtotal">Subtotal: {money(centsText(toCents(item.price) * BigInt(item.quantity)))}</span>}</div>
+            <label className="flow-cost"><span>Desconto em {item.name} (R$)</span>
+              <input inputMode="decimal" maxLength={13} placeholder="Opcional" value={item.discount ?? ''}
+                onChange={event => draft.setItems(previous => previous.map(line => line.productId === item.productId
+                  ? { ...line, discount: event.target.value } : line))} /></label>
+            <QtyStepper name={item.name} value={item.quantity}
+              onChange={quantity => draft.setItems(previous => previous.map(line => line.productId === item.productId
+                ? { ...line, quantity } : line))} />
+            <RemoveButton name={`${item.name} da venda`}
+              onClick={() => draft.setItems(previous => previous.filter(line => line.productId !== item.productId))} />
+            {otherStores.length > 0 && <label className="flow-cost flow-card-extra">Saída do estoque de {item.name}
               <select value={item.exitStoreId ?? ''} onChange={event => draft.setItems(previous => previous.map(line =>
                 line.productId === item.productId ? { ...line, exitStoreId: event.target.value } : line))}>
                 <option value="">Esta loja</option>
                 {otherStores.map(other => <option key={other.id} value={other.id}>{other.name}</option>)}
               </select></label>}
-            <button type="button" className="secondary-button"
-              onClick={() => draft.setItems(previous => previous.filter(line => line.productId !== item.productId))}
-              aria-label={`Remover ${item.name} da venda`}>Remover</button>
-          </div>)}
+          </li>)}</ul>}
       </fieldset>
-      {draft.items.length > 0 && <p className="order-total" role="status">Total estimado: <strong>{money(centsText(estimate))}</strong></p>}
-      {creation.pendingOperation && <p className="catalog-hint">
+      {creation.pendingOperation && <p className="flow-hint">
         Criação aguardando confirmação. Repita o mesmo envio sem criar outra venda.
         {' '}Identificador: {creation.pendingOperation.requestId}.
         Não recarregue; se já recarregou após uma falha, confira a lista de vendas antes de criar outro.
       </p>}
-      <button type="submit" className="primary-button" disabled={creation.sending || (!draft.items.length && !creation.pendingOperation)}>
-        {creation.sending ? 'Salvanda venda...' : creation.pendingOperation ? 'Confirmar mesmo rascunho' : 'Salvar rascunho da venda'}
-      </button>
       {error && <div role="alert" className="alert alert-error">{error}</div>}
+      <div className="flow-footer">
+        <p className="flow-total" role="status">Total estimado: <strong>{draft.items.length > 0 ? money(centsText(estimate)) : 'R$ 0,00'}</strong></p>
+        <button type="submit" className="primary-button" disabled={creation.sending || (!draft.items.length && !creation.pendingOperation)}>
+          {creation.sending ? 'Salvanda venda...' : creation.pendingOperation ? 'Confirmar mesmo rascunho' : 'Salvar rascunho da venda'}
+        </button>
+      </div>
     </form>
-    <div className="order-filters">
-      <label>Buscar venda<input type="search" maxLength={100} value={orderSearch} placeholder="Nº da venda ou nome do cliente"
-        onChange={event => { setOrderSearch(event.target.value); setPage(0) }} /></label>
-      <label>Situação<select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(0) }}>
-        <option value="">Todas</option><option value="DRAFT">Rascunho</option>
-        <option value="CONFIRMED">Confirmado</option><option value="CANCELLED">Cancelado</option></select></label>
-    </div>
-    <div className="order-actions"><h4>Vendas da loja</h4>
-      <button type="button" className="inline-button" disabled={orders.isFetching}
+    <div className="flow-items-header"><h4>Vendas da loja</h4>
+      <button type="button" className="secondary-button" disabled={orders.isFetching}
         onClick={() => orders.refetch()}>Atualizar vendas</button></div>
+    <FlowToolbar>
+      <FlowField label="Buscar venda"><input type="search" maxLength={100} value={orderSearch} placeholder="Nº da venda ou nome do cliente"
+        onChange={event => { setOrderSearch(event.target.value); setPage(0) }} /></FlowField>
+      <FlowField label="Situação"><select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(0) }}>
+        <option value="">Todas</option><option value="DRAFT">Rascunho</option>
+        <option value="CONFIRMED">Confirmado</option><option value="CANCELLED">Cancelado</option></select></FlowField>
+    </FlowToolbar>
     {orders.isPending ? <p role="status">Carreganda vendas...</p>
       : orders.isError ? <QueryError query={orders} label="Não foi possível listar os vendas" />
-        : orders.data.content.length === 0 ? <p>Nenhuma venda nesta página.</p>
-          : <ul className="orders-list">{orders.data.content.map(order => <li key={order.id}>
-            <span><strong>Venda nº {order.number}</strong> · {statusName(order.status)} · {money(order.total)}{order.customerName ? ` · ${order.customerName}` : ''} · {date.format(new Date(order.createdAt))}</span>
+        : orders.data.content.length === 0 ? <p className="flow-empty">Nenhuma venda nesta página.</p>
+          : <ul className="flow-cards">{orders.data.content.map(order => <li key={order.id} className="flow-card">
+            <span className="flow-number">#{order.number}</span>
+            <div className="flow-info">
+              <strong>Venda nº {order.number}<StatusBadge negative={order.status === 'CANCELLED'}>{statusName(order.status)}</StatusBadge></strong>
+              <span>{order.customerName ?? 'Consumidor final'} · {date.format(new Date(order.createdAt))}</span>
+              <span className="flow-money">{money(order.total)}</span>
+            </div>
             <button type="button" className="secondary-button" onClick={() => onSelectOrder(order.id)}
               aria-label={`Ver venda ${order.id}`}>Ver venda nº {order.number}</button>
           </li>)}</ul>}

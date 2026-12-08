@@ -3,14 +3,14 @@
 .cash-controls label { font-size: 12px; }
 .cash-controls input { display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; }
 .cash-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 14px 0; padding: 0; list-style: none; }
-.cash-card { padding: 14px; border: 1px solid var(--b-dfe7df); border-radius: 12px; display: grid; gap: 4px; }
+.cash-card { padding: 16px; border: 1px solid var(--b-dfe7df); border-radius: 12px; background: var(--g-ffffff); display: grid; gap: 4px; }
 .cash-card span { font-size: 12px; }
 .cash-card strong { font-size: 20px; }
-.cash-card-balance { border-color: var(--g-25614d); }
+.cash-card-balance { border: 2px solid var(--g-25614d); background: var(--g-f1f7f2); }
 .cash-negative { color: var(--t-9b3535); }
 @media print {
   body * { visibility: hidden; }
   .cash-closing, .cash-closing * { visibility: visible; }
   .cash-closing { position: absolute; left: 0; top: 0; width: 100%; border: 0; }
-  .cash-closing .cash-controls button, .cash-closing .cash-controls input { display: none; }
+  .cash-closing .flow-toolbar { display: none; }
 }

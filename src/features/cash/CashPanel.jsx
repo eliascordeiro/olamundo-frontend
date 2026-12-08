@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import QueryError from '../../components/QueryError'
+import { FlowField, FlowToolbar } from '../../components/flow'
 import { fromCents, isoDate, kindNames, money, serverCents } from '../payments/format'
 import { useCashClosing } from './queries'
 import '../reports/reports.css'
@@ -31,10 +32,10 @@ export default function CashPanel({ userId, store }) {
   return <section className="cash-closing" aria-label={`Caixa do dia de ${store.name}`}>
     <div className="catalog-heading"><div><span className="section-eyebrow">FECHAMENTO</span><h2>Caixa do dia</h2>
       <p>Tudo o que entrou e saiu na loja no dia escolhido, no horário de Brasília.</p></div></div>
-    <div className="cash-controls">
-      <label>Dia<input type="date" value={date} max={maxDay} onChange={event => event.target.value && setDate(event.target.value)} /></label>
+    <FlowToolbar>
+      <FlowField label="Dia"><input type="date" value={date} max={maxDay} onChange={event => event.target.value && setDate(event.target.value)} /></FlowField>
       <button type="button" className="secondary-button" onClick={() => window.print()}>Imprimir fechamento</button>
-    </div>
+    </FlowToolbar>
     {closing.isPending ? <p role="status">Carregando o fechamento...</p>
       : closing.isError && !data ? <QueryError query={closing} label="Não foi possível carregar o fechamento" />
         : <>
@@ -51,7 +52,7 @@ export default function CashPanel({ userId, store }) {
             <Card label="Rascunhos em aberto" detail={plural(data.drafts.count, 'venda', 'vendas')}>{money(data.drafts.amount)}</Card>
           </ul>
           <h3>Vendas por forma de pagamento</h3>
-          {data.payments.length === 0 ? <p className="empty-state">Nenhuma venda confirmada neste dia.</p>
+          {data.payments.length === 0 ? <p className="flow-empty">Nenhuma venda confirmada neste dia.</p>
             : <div className="report-table-wrap"><table className="report-table">
               <caption className="sr-only">Formas de pagamento do dia</caption>
               <thead><tr><th scope="col">Forma</th><th scope="col">Tipo</th><th scope="col">Pagamentos</th><th scope="col">Valor</th></tr></thead>

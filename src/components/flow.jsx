@@ -45,7 +45,7 @@ export function QtyStepper({ name, value, onChange }) {
   return <div className="flow-qty">
     <button type="button" aria-label={`Diminuir ${name}`} disabled={Number(value) <= 1} onClick={() => set((Number(value) || 0) - 1)}>−</button>
     <label><span className="flow-sr">Quantidade de {name}</span>
-      <input inputMode="numeric" maxLength={7} value={value} onFocus={event => event.target.select()}
+      <input inputMode="numeric" maxLength={10} value={value} onFocus={event => event.target.select()}
         onChange={event => onChange(event.target.value)} /></label>
     <button type="button" aria-label={`Aumentar ${name}`} onClick={() => set((Number(value) || 0) + 1)}>+</button>
   </div>

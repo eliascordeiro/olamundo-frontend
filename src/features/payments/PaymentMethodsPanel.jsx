@@ -4,6 +4,7 @@ import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
 import QueryError from '../../components/QueryError'
 import { useToast } from '../../components/toastContext'
+import { FlowField, FlowFooter, FlowToolbar, StatusBadge } from '../../components/flow'
 import { describePlan, factorUnits, installmentPlan } from './financing'
 import { kindNames, plainDecimal, toCents } from './format'
 import { useCreatePaymentMethod, useFinancingRates, usePaymentMethods, useSaveFinancingRates, useUpdatePaymentMethod } from './queries'
@@ -46,22 +47,26 @@ function MethodForm({ userId, store, method, onDone }) {
       <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Enviando...' : 'Confirmar mesmo cadastro'}</button>
     </form>
   }
-  return <form className="customer-form" aria-label={method ? `Editar ${method.name}` : 'Nova forma de pagamento'} onSubmit={submit}>
-    <fieldset disabled={busy}>
-      <div className="customer-fields">
-        <label>Nome<input maxLength={40} value={values.name} onChange={event => set('name', event.target.value)} /></label>
-        <label>Tipo
-          <select aria-label="Tipo" value={values.kind} onChange={event => set('kind', event.target.value)}>
-            {Object.entries(kindNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select></label>
-        <label>Parcelas máximas
-          <input inputMode="numeric" maxLength={2} value={values.maxInstallments} onChange={event => set('maxInstallments', event.target.value)} /></label>
+  return <form className="flow-form" aria-label={method ? `Editar ${method.name}` : 'Nova forma de pagamento'} onSubmit={submit}>
+    <fieldset className="flow-fieldset" disabled={busy}>
+      <div className="flow-section">
+        <div className="flow-fields three">
+          <FlowField label="Nome"><input maxLength={40} value={values.name} onChange={event => set('name', event.target.value)} /></FlowField>
+          <FlowField label="Tipo">
+            <select aria-label="Tipo" value={values.kind} onChange={event => set('kind', event.target.value)}>
+              {Object.entries(kindNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></FlowField>
+          <FlowField label="Parcelas máximas">
+            <input inputMode="numeric" maxLength={2} value={values.maxInstallments} onChange={event => set('maxInstallments', event.target.value)} /></FlowField>
+        </div>
+        {method && <label className="flow-check"><input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} />Forma ativa nas vendas</label>}
       </div>
-      {method && <label className="team-checkbox"><input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} />Forma ativa nas vendas</label>}
     </fieldset>
-    <p className="catalog-hint">Cartão e financeira parcelam na maquininha ou no banco; carnê/cheque próprio gera contas a receber da loja.</p>
+    <p className="flow-hint">Cartão e financeira parcelam na maquininha ou no banco; carnê/cheque próprio gera contas a receber da loja.</p>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
-    <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Salvando...' : method ? 'Salvar forma' : 'Cadastrar forma'}</button>
+    <FlowFooter summary={method ? 'Editando' : 'Novo cadastro'} total={values.name.trim() || '—'}>
+      <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Salvando...' : method ? 'Salvar forma' : 'Cadastrar forma'}</button>
+    </FlowFooter>
   </form>
 }
 
@@ -171,14 +176,15 @@ export default function PaymentMethodsPanel({ userId, store }) {
     <div className="catalog-heading"><div><span className="section-eyebrow">VENDAS E RECEBIMENTOS</span><h2>Formas de pagamento</h2>
       <p>Cadastro único da empresa. Cartão, financeira e carnê podem ter tabela de taxas para calcular a parcela do cliente.</p></div>
       <span className="team-icon"><Icon name="orders" size={28} /></span></div>
-    {canWrite && <button type="button" className="primary-button" onClick={() => setEditing({})}>+ Nova forma</button>}
+    {canWrite && <FlowToolbar><button type="button" className="primary-button" onClick={() => setEditing({})}>+ Nova forma</button></FlowToolbar>}
     {methods.isPending ? <p role="status">Carregando formas de pagamento...</p>
       : methods.isError ? <QueryError query={methods} label="Não foi possível carregar as formas de pagamento" />
-        : methods.data.length === 0 ? <p className="empty-state">Nenhuma forma de pagamento cadastrada.</p>
-          : <ul className="receivables-list" aria-label="Formas de pagamento">{methods.data.map(method => <li key={method.id} className="receivable">
-            <div className="receivable-main"><strong>{method.name}</strong>
+        : methods.data.length === 0 ? <p className="flow-empty">Nenhuma forma de pagamento cadastrada.</p>
+          : <ul className="flow-cards" aria-label="Formas de pagamento">{methods.data.map(method => <li key={method.id} className="flow-card">
+            <span className="flow-number">{method.kind === 'IMMEDIATE' ? 'À vista' : `${method.maxInstallments}x`}</span>
+            <div className="flow-info"><strong>{method.name}{!method.active && <StatusBadge negative>Inativa</StatusBadge>}</strong>
               <span>{kindNames[method.kind]} · até {method.maxInstallments}x{method.active ? '' : ' · Inativa'}</span></div>
-            <div className="order-actions">
+            <div className="flow-actions">
               <button type="button" className="secondary-button" aria-label={`Taxas de ${method.name}`} onClick={() => setRatesFor(method)}>Taxas</button>
               {canWrite && <button type="button" className="secondary-button" aria-label={`Editar ${method.name}`} onClick={() => setEditing(method)}>Editar</button>}
             </div></li>)}</ul>}
