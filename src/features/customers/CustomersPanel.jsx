@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { FlowField, FlowToolbar } from '../../components/flow'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
@@ -32,11 +33,22 @@ const toValues = (customer) => Object.fromEntries(fields.map(([name]) => [name, 
 const toPayload = (values) => Object.fromEntries(fields.map(([name]) =>
   [name, typeof values[name] === 'string' && values[name].trim() ? values[name].trim() : null]))
 
+const sections = [
+  ['Identificação', ['name', 'document', 'rg', 'stateRegistration', 'birthDate']],
+  ['Contato', ['phone', 'mobile', 'email']],
+  ['Endereço', ['zip', 'street', 'number', 'complement', 'neighborhood', 'city', 'state']],
+]
+
 function CustomerFields({ values, onChange, disabled }) {
-  return <div className="customer-fields">
-    {fields.map(([name, label, attributes]) => <label key={name}>{label}
-      <input {...attributes} disabled={disabled} value={values[name] ?? ''}
-        onChange={event => onChange(name, event.target.value)} /></label>)}
+  return <div className="flow-form">
+    {sections.map(([title, names]) => <div className="flow-section" key={title}>
+      <h3>{title}</h3>
+      <div className="flow-fields">
+        {fields.filter(([name]) => names.includes(name)).map(([name, label, attributes]) => <FlowField key={name} label={label}>
+          <input {...attributes} disabled={disabled} value={values[name] ?? ''}
+            onChange={event => onChange(name, event.target.value)} /></FlowField>)}
+      </div>
+    </div>)}
   </div>
 }
 
@@ -67,8 +79,9 @@ function NewCustomer({ userId, storeId, onCreated }) {
         onChange={(name, value) => setValues(previous => ({ ...previous, [name]: value }))} />
       {pending && <p className="catalog-hint" role="status">Há um cadastro aguardando confirmação. Confirme o mesmo envio para evitar duplicação.</p>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <button className="primary-button" type="submit">{creation.sending ? 'Cadastrando...'
-        : pending ? 'Confirmar mesmo cadastro' : 'Cadastrar cliente'}</button>
+      <div className="flow-footer"><span />
+        <button className="primary-button" type="submit">{creation.sending ? 'Cadastrando...'
+          : pending ? 'Confirmar mesmo cadastro' : 'Cadastrar cliente'}</button></div>
     </fieldset>
   </form>
 }
@@ -145,18 +158,21 @@ export default function CustomersPanel({ userId, store }) {
     <div className="catalog-heading"><div><span className="section-eyebrow">QUEM COMPRA DA EMPRESA</span><h2>Clientes</h2>
       <p>Cadastro único da empresa, compartilhado por todas as lojas dela. Qualquer membro da loja pode consultar, cadastrar e editar.</p></div>
       <span className="team-icon"><Icon name="user" size={28} /></span></div>
-    <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Novo cliente</button>
-    <label className="customer-search">Buscar cliente
-      <input type="search" maxLength={100} value={search} placeholder="Nome, CPF/CNPJ ou telefone"
-        onChange={event => setSearch(event.target.value)} /></label>
+    <FlowToolbar>
+      <FlowField label="Buscar cliente">
+        <input type="search" maxLength={100} value={search} placeholder="Nome, CPF/CNPJ ou telefone"
+          onChange={event => setSearch(event.target.value)} /></FlowField>
+      <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Novo cliente</button>
+    </FlowToolbar>
     {customers.isPending ? <p role="status">Carregando clientes...</p>
       : customers.isError && !customers.data ? <QueryError query={customers} label="Não foi possível carregar os clientes" />
         : <>
           {customers.isError && <QueryError query={customers} label="Não foi possível atualizar os clientes" />}
           {customers.data.content.length === 0
-            ? <p className="empty-state">{query ? 'Nenhum cliente encontrado para esta busca.' : 'Nenhum cliente nesta página.'}</p>
+            ? <p className="flow-empty">{query ? 'Nenhum cliente encontrado para esta busca.' : 'Nenhum cliente nesta página.'}</p>
             : <ul className="customer-list" aria-label="Clientes">{customers.data.content.map(customer =>
               <li key={customer.id} className={selectedId === customer.id ? 'customer-selected' : undefined}>
+                <span className="flow-number" aria-hidden="true">{customer.name.trim().charAt(0).toUpperCase()}</span>
                 <div className="customer-person"><h3>{customer.name}</h3>
                   <p>{[formatDocument(customer.document), customer.mobile || customer.phone, customer.city].filter(Boolean).join(' · ') || 'Sem documento ou contato'}</p></div>
                 <button type="button" className="secondary-button" aria-label={`Abrir ${customer.name}`}

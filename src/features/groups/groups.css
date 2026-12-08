@@ -1,5 +1,6 @@
 .group-list, .subgroup-list { list-style: none; padding: 0; margin: 12px 0; }
-.group-list > li { padding: 16px 0; border-bottom: 1px solid var(--b-e1e9e2); }
+.group-list { display: grid; gap: 10px; }
+.group-list > li { padding: 14px 16px; border: 1px solid var(--b-dfe7df); border-radius: 12px; background: var(--g-ffffff); }
 .group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .subgroup-list { margin: 8px 0 0 20px; padding-left: 14px; border-left: 2px solid var(--b-e1e9e2); }
 .subgroup-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; }

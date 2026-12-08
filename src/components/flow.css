@@ -114,3 +114,6 @@
 .order-detail .flow-items { padding-left: 0; }
 .order-detail .flow-line { padding: 12px 14px; }
 .orders-panel .flow-items-header h4 { margin: 16px 0 0; }
+.customer-form .flow-section label.flow-field { display: grid; }
+.customer-form .flow-section h3 { margin: 0; }
+.customer-form fieldset { display: grid; gap: 14px; }

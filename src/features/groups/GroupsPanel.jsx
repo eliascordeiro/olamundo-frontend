@@ -127,7 +127,7 @@ export default function GroupsPanel({ userId, store }) {
     {canWrite && <button type="button" className="primary-button" onClick={() => setForm({ kind: 'newGroup' })}>Novo grupo</button>}
     {groups.isPending ? <p role="status">Carregando grupos...</p>
       : groups.isError ? <QueryError query={groups} label="Não foi possível carregar os grupos" />
-        : groups.data.length === 0 ? <p className="empty-state">Nenhum grupo cadastrado.</p>
+        : groups.data.length === 0 ? <p className="flow-empty">Nenhum grupo cadastrado.</p>
           : <ul className="group-list" aria-label="Grupos">{groups.data.map(group => <li key={group.id}>
             <div className="group-head">
               <div className="customer-person"><h3>{group.name}</h3>

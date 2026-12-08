@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { FlowField, FlowToolbar } from '../../components/flow'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
@@ -143,18 +144,21 @@ export default function SuppliersPanel({ userId, store }) {
     <div className="catalog-heading"><div><span className="section-eyebrow">DE QUEM A EMPRESA COMPRA</span><h2>Fornecedores</h2>
       <p>Cadastro único da empresa, compartilhado por todas as lojas dela. Todos consultam; proprietário e gerente cadastram e editam.</p></div>
       <span className="team-icon"><Icon name="truck" size={28} /></span></div>
-    {canWrite && <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Novo fornecedor</button>}
-    <label className="customer-search">Buscar fornecedor
-      <input type="search" maxLength={100} value={search} placeholder="Nome, CNPJ/CPF ou telefone"
-        onChange={event => setSearch(event.target.value)} /></label>
+    <FlowToolbar>
+      <FlowField label="Buscar fornecedor">
+        <input type="search" maxLength={100} value={search} placeholder="Nome, CNPJ/CPF ou telefone"
+          onChange={event => setSearch(event.target.value)} /></FlowField>
+      {canWrite && <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Novo fornecedor</button>}
+    </FlowToolbar>
     {suppliers.isPending ? <p role="status">Carregando fornecedores...</p>
       : suppliers.isError && !suppliers.data ? <QueryError query={suppliers} label="Não foi possível carregar os fornecedores" />
         : <>
           {suppliers.isError && <QueryError query={suppliers} label="Não foi possível atualizar os fornecedores" />}
           {suppliers.data.content.length === 0
-            ? <p className="empty-state">{query ? 'Nenhum fornecedor encontrado para esta busca.' : 'Nenhum fornecedor nesta página.'}</p>
+            ? <p className="flow-empty">{query ? 'Nenhum fornecedor encontrado para esta busca.' : 'Nenhum fornecedor nesta página.'}</p>
             : <ul className="customer-list" aria-label="Fornecedores">{suppliers.data.content.map(supplier =>
               <li key={supplier.id} className={selectedId === supplier.id ? 'customer-selected' : undefined}>
+                <span className="flow-number" aria-hidden="true">{supplier.name.trim().charAt(0).toUpperCase()}</span>
                 <div className="customer-person"><h3>{supplier.name}</h3>
                   <p>{[formatDocument(supplier.document), supplier.phone, supplier.city, supplier.active ? null : 'Inativo'].filter(Boolean).join(' · ') || 'Sem documento ou contato'}</p></div>
                 <button type="button" className="secondary-button" aria-label={`Abrir ${supplier.name}`}
