@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import QueryError from '../../components/QueryError'
 import { useToast } from '../../components/toastContext'
+import { FlowField, FlowToolbar, StatusBadge } from '../../components/flow'
 import { isoDate, money, toCents, plainDecimal } from './format'
 import { usePayReceivable, useReceivables } from './queries'
 import './payments.css'
@@ -32,26 +33,29 @@ function Row({ userId, store, receivable, canWrite }) {
     } catch (err) { setError(err.message) }
   }
 
-  return <li className={overdue ? 'receivable overdue' : 'receivable'}>
-    <div className="receivable-main">
-      <strong>{receivable.customerName}</strong>
+  const [, month, day] = String(receivable.dueDate).split('-')
+  const monthName = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][Number(month) - 1]
+  return <li className="flow-card flow-due">
+    <span className={`flow-number flow-date${overdue ? ' late' : ''}`}><b>{day}</b><small>{monthName}</small></span>
+    <div className="flow-info">
+      <strong>{receivable.customerName}{overdue && <StatusBadge negative>Vencida</StatusBadge>}</strong>
       <span>Parcela {receivable.installment}/{receivable.installments} · vence em {isoDate(receivable.dueDate)}</span>
-      <span>{money(receivable.amount)} · {statusNames[receivable.status]}{overdue && ' · Vencida'}
+      <span className="flow-money">{money(receivable.amount)} · {statusNames[receivable.status]}
         {receivable.status === 'PAID' && ` · recebido ${money(receivable.paidAmount)}`}</span>
     </div>
-    {canWrite && receivable.status === 'OPEN' && !paying && <button type="button" className="secondary-button"
+    {canWrite && receivable.status === 'OPEN' && !paying && <div className="flow-actions"><button type="button" className="primary-button"
       aria-label={`Dar baixa na parcela ${receivable.installment} de ${receivable.customerName}`}
-      onClick={() => setPaying(true)}>Dar baixa</button>}
-    {paying && <form onSubmit={submit} className="receivable-pay" aria-label="Dar baixa">
-      <label>Valor recebido (R$)<input inputMode="decimal" maxLength={13} placeholder={String(receivable.amount).replace('.', ',')}
-        value={amount} onChange={event => setAmount(event.target.value)} /></label>
-      <div className="order-actions">
+      onClick={() => setPaying(true)}>Dar baixa</button></div>}
+    {paying && <form onSubmit={submit} className="flow-card-extra flow-pay" aria-label="Dar baixa">
+      <FlowField label="Valor recebido (R$)"><input inputMode="decimal" maxLength={13} placeholder={String(receivable.amount).replace('.', ',')}
+        value={amount} onChange={event => setAmount(event.target.value)} /></FlowField>
+      <div className="flow-actions">
         <button type="submit" className="primary-button" disabled={payment.isPending}>
           {payment.isPending ? 'Registrando...' : 'Confirmar recebimento'}</button>
         <button type="button" className="secondary-button" disabled={payment.isPending}
           onClick={() => { setPaying(false); setError('') }}>Cancelar</button>
       </div>
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {error && <div className="alert alert-error" role="alert" style={{ flexBasis: '100%' }}>{error}</div>}
     </form>}
   </li>
 }
@@ -67,17 +71,19 @@ export default function ReceivablesPanel({ userId, store }) {
       <div><span className="section-eyebrow">CARNÊ E CHEQUE PRÓPRIOS</span><h2>Contas a receber</h2>
         <p>Parcelas geradas ao confirmar vendas no carnê ou cheque da loja, em ordem de vencimento.</p></div>
     </div>
-    <label className="receivables-filter">Situação
-      <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
-        <option value="OPEN">Em aberto</option>
-        <option value="PAID">Recebidas</option>
-        <option value="CANCELLED">Canceladas</option>
-        <option value="">Todas</option>
-      </select></label>
+    <FlowToolbar>
+      <FlowField label="Situação">
+        <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
+          <option value="OPEN">Em aberto</option>
+          <option value="PAID">Recebidas</option>
+          <option value="CANCELLED">Canceladas</option>
+          <option value="">Todas</option>
+        </select></FlowField>
+    </FlowToolbar>
     {receivables.isPending ? <p role="status">Carregando contas a receber...</p>
       : receivables.isError ? <QueryError query={receivables} label="Não foi possível carregar as contas a receber" />
-        : receivables.data.content.length === 0 ? <p className="empty-state">Nenhuma conta nesta página.</p>
-          : <ul className="receivables-list" aria-label="Contas a receber">{receivables.data.content.map(receivable =>
+        : receivables.data.content.length === 0 ? <p className="flow-empty">Nenhuma conta nesta página.</p>
+          : <ul className="flow-cards" aria-label="Contas a receber">{receivables.data.content.map(receivable =>
             <Row key={`${receivable.id}-${receivable.version}`} userId={userId} store={store} receivable={receivable}
               canWrite={canWrite} />)}</ul>}
     <nav className="catalog-pagination" aria-label="Páginas das contas a receber">
