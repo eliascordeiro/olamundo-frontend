@@ -41,7 +41,7 @@
 .transfer-remove:hover:not(:disabled) { background: color-mix(in srgb, var(--t-9b3535) 12%, transparent); }
 .transfer-empty { display: grid; place-items: center; gap: 6px; padding: 28px 16px; border: 2px dashed var(--b-dce3dd); border-radius: 12px; color: var(--t-7b867d); text-align: center; font-size: 13px; }
 
-.transfer-footer { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 -22px -22px; padding: 14px 22px; border-top: 1px solid var(--b-dce3dd); background: var(--g-f8faf9); }
+.transfer-footer { position: sticky; bottom: -22px; z-index: 2; box-shadow: 0 -8px 16px -12px #00000040; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 -22px -22px; padding: 14px 22px; border-top: 1px solid var(--b-dce3dd); background: var(--g-f8faf9); }
 .transfer-total { display: grid; gap: 2px; font-size: 12px; color: var(--t-7b867d); }
 .transfer-total strong { font-size: 16px; color: var(--t-103e34); }
 .transfer-footer .primary-button { margin: 0; min-width: 180px; min-height: 50px; font-size: 14px; }
@@ -72,6 +72,6 @@
   .transfer-item .transfer-remove { grid-column: 2; grid-row: 1; }
   .transfer-card { grid-template-columns: auto minmax(0, 1fr); }
   .transfer-card > button { grid-column: 1 / -1; width: 100%; }
-  .transfer-footer { margin: 0 -14px -14px; padding: 12px 14px; }
+  .transfer-footer { bottom: -20px; margin: 0 -14px -20px; padding: 12px 14px max(12px, env(safe-area-inset-bottom)); }
   .transfer-footer .primary-button { min-width: 0; flex: 1; }
 }
