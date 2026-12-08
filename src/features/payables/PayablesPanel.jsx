@@ -4,7 +4,8 @@ import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
 import { useToast } from '../../components/toastContext'
 import QueryError from '../../components/QueryError'
-import { isoDate, money, plainDecimal, toCents } from '../payments/format'
+import { FlowField, FlowFooter, FlowToolbar, StatusBadge } from '../../components/flow'
+import { fromCents, isoDate, money, plainDecimal, toCents } from '../payments/format'
 import { useSuppliers } from '../suppliers/queries'
 import { useCancelPayable, useCreatePayable, usePayables, usePayPayable } from './queries'
 import '../payments/payments.css'
@@ -65,37 +66,53 @@ function NewPayable({ userId, store, onCreated }) {
     } catch (err) { setError(err.message) }
   }
 
-  return <form className="customer-form" aria-label="Lançar conta a pagar" onSubmit={submit}>
-    <p className="catalog-hint">Compra a prazo ou despesa avulsa. Com várias parcelas, elas vencem de mês em mês a partir do primeiro vencimento.</p>
-    <fieldset disabled={creation.sending || Boolean(pending)}>
-      <div className="customer-fields">
-        <label>Buscar fornecedor
-          <input type="search" maxLength={100} value={search} placeholder="Opcional" onChange={event => setSearch(event.target.value)} /></label>
-        <label>Fornecedor
-          <select aria-label="Fornecedor" value={shown.supplierId} onChange={event => set('supplierId', event.target.value)}>
-            <option value="">Sem fornecedor (despesa)</option>
-            {(suppliers.data?.content ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select></label>
-        <label>Descrição
-          <input required minLength={2} maxLength={120} value={shown.description} onChange={event => set('description', event.target.value)} /></label>
-        <label>Categoria
-          <input maxLength={40} value={shown.category} placeholder="Aluguel, energia..." onChange={event => set('category', event.target.value)} /></label>
-        <label>Documento
-          <input maxLength={30} value={shown.documentNumber} placeholder="Nº da nota ou boleto" onChange={event => set('documentNumber', event.target.value)} /></label>
-        <label>Valor total (R$)
-          <input inputMode="decimal" maxLength={13} value={shown.total} onChange={event => set('total', event.target.value)} /></label>
-        <label>Parcelas
-          <input inputMode="numeric" maxLength={2} value={shown.installments} onChange={event => set('installments', event.target.value)} /></label>
-        <label>Primeiro vencimento
-          <input type="date" value={shown.firstDueDate} onChange={event => set('firstDueDate', event.target.value)} /></label>
+  const typedTotal = toCents(shown.total)
+  return <form className="flow-form" aria-label="Lançar conta a pagar" onSubmit={submit}>
+    <p className="flow-hint">Compra a prazo ou despesa avulsa. Com várias parcelas, elas vencem de mês em mês a partir do primeiro vencimento.</p>
+    <fieldset className="flow-fieldset" disabled={creation.sending || Boolean(pending)}>
+      <div className="flow-section">
+        <h3>Quem recebe</h3>
+        <div className="flow-fields">
+          <FlowField label="Buscar fornecedor">
+            <input type="search" maxLength={100} value={search} placeholder="Opcional" onChange={event => setSearch(event.target.value)} /></FlowField>
+          <FlowField label="Fornecedor">
+            <select aria-label="Fornecedor" value={shown.supplierId} onChange={event => set('supplierId', event.target.value)}>
+              <option value="">Sem fornecedor (despesa)</option>
+              {(suppliers.data?.content ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select></FlowField>
+        </div>
       </div>
-      <label className="team-checkbox"><input type="checkbox" checked={shown.paidNow}
-        onChange={event => set('paidNow', event.target.checked)} />Já foi paga (parcela única)</label>
+      <div className="flow-section">
+        <h3>Sobre a conta</h3>
+        <div className="flow-fields">
+          <FlowField label="Descrição">
+            <input required minLength={2} maxLength={120} value={shown.description} onChange={event => set('description', event.target.value)} /></FlowField>
+          <FlowField label="Categoria">
+            <input maxLength={40} value={shown.category} placeholder="Aluguel, energia..." onChange={event => set('category', event.target.value)} /></FlowField>
+          <FlowField label="Documento">
+            <input maxLength={30} value={shown.documentNumber} placeholder="Nº da nota ou boleto" onChange={event => set('documentNumber', event.target.value)} /></FlowField>
+        </div>
+      </div>
+      <div className="flow-section">
+        <h3>Valor e vencimento</h3>
+        <div className="flow-fields three">
+          <FlowField label="Valor total (R$)">
+            <input inputMode="decimal" maxLength={13} value={shown.total} onChange={event => set('total', event.target.value)} /></FlowField>
+          <FlowField label="Parcelas">
+            <input inputMode="numeric" maxLength={2} value={shown.installments} onChange={event => set('installments', event.target.value)} /></FlowField>
+          <FlowField label="Primeiro vencimento">
+            <input type="date" value={shown.firstDueDate} onChange={event => set('firstDueDate', event.target.value)} /></FlowField>
+        </div>
+        <label className="flow-check"><input type="checkbox" checked={shown.paidNow}
+          onChange={event => set('paidNow', event.target.checked)} />Já foi paga (parcela única)</label>
+      </div>
     </fieldset>
-    {pending && <p className="catalog-hint" role="status">Há um lançamento aguardando confirmação. Confirme o mesmo envio para evitar duplicação.</p>}
+    {pending && <p className="flow-hint" role="status">Há um lançamento aguardando confirmação. Confirme o mesmo envio para evitar duplicação.</p>}
     {error && <div className="alert alert-error" role="alert">{error}</div>}
-    <button className="primary-button" type="submit" disabled={creation.sending}>{creation.sending ? 'Lançando...'
-      : pending ? 'Confirmar mesmo lançamento' : 'Lançar conta'}</button>
+    <FlowFooter summary="Valor da conta" total={typedTotal === null ? 'R$ 0,00' : fromCents(typedTotal)}>
+      <button className="primary-button" type="submit" disabled={creation.sending}>{creation.sending ? 'Lançando...'
+        : pending ? 'Confirmar mesmo lançamento' : 'Lançar conta'}</button>
+    </FlowFooter>
   </form>
 }
 
@@ -131,29 +148,32 @@ function Row({ userId, store, payable }) {
   }
 
   const title = payable.supplierName ? `${payable.description} · ${payable.supplierName}` : payable.description
-  return <li className={overdue ? 'receivable overdue' : 'receivable'}>
-    <div className="receivable-main">
-      <strong>{title}</strong>
+  const [, month, day] = String(payable.dueDate).split('-')
+  const monthName = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][Number(month) - 1]
+  return <li className="flow-card flow-due">
+    <span className={`flow-number flow-date${overdue ? ' late' : ''}`}><b>{day}</b><small>{monthName}</small></span>
+    <div className="flow-info">
+      <strong>{title}{overdue && <StatusBadge negative>Vencida</StatusBadge>}</strong>
       <span>{payable.installments > 1 && `Parcela ${payable.installment}/${payable.installments} · `}vence em {isoDate(payable.dueDate)}
         {payable.category && ` · ${payable.category}`}{payable.documentNumber && ` · Doc. ${payable.documentNumber}`}</span>
-      <span>{money(payable.amount)} · {statusNames[payable.status]}{overdue && ' · Vencida'}
+      <span className="flow-money">{money(payable.amount)} · {statusNames[payable.status]}
         {payable.status === 'PAID' && ` · pago ${money(payable.paidAmount)}`}</span>
     </div>
-    {payable.status === 'OPEN' && !paying && <div className="order-actions">
-      <button type="button" className="secondary-button" aria-label={`Dar baixa em ${payable.description} parcela ${payable.installment}`}
+    {payable.status === 'OPEN' && !paying && <div className="flow-actions">
+      <button type="button" className="primary-button" aria-label={`Dar baixa em ${payable.description} parcela ${payable.installment}`}
         disabled={busy} onClick={() => setPaying(true)}>Dar baixa</button>
       <button type="button" className="secondary-button" aria-label={`Cancelar ${payable.description} parcela ${payable.installment}`}
         disabled={busy} onClick={cancel}>Cancelar</button>
     </div>}
-    {paying && <form onSubmit={submit} className="receivable-pay" aria-label="Dar baixa">
-      <label>Valor pago (R$)<input inputMode="decimal" maxLength={13} placeholder={String(payable.amount).replace('.', ',')}
-        value={amount} onChange={event => setAmount(event.target.value)} /></label>
-      <div className="order-actions">
+    {paying && <form onSubmit={submit} className="flow-card-extra flow-pay" aria-label="Dar baixa">
+      <FlowField label="Valor pago (R$)"><input inputMode="decimal" maxLength={13} placeholder={String(payable.amount).replace('.', ',')}
+        value={amount} onChange={event => setAmount(event.target.value)} /></FlowField>
+      <div className="flow-actions">
         <button type="submit" className="primary-button" disabled={busy}>{payment.isPending ? 'Registrando...' : 'Confirmar pagamento'}</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPaying(false); setError('') }}>Voltar</button>
       </div>
     </form>}
-    {error && <div className="alert alert-error" role="alert">{error}</div>}
+    {error && <div className="alert alert-error flow-card-extra" role="alert">{error}</div>}
   </li>
 }
 
@@ -185,21 +205,23 @@ export default function PayablesPanel({ userId, store }) {
     <div className="catalog-heading"><div><span className="section-eyebrow">COMPRAS E DESPESAS</span><h2>Contas a pagar</h2>
       <p>Compras a prazo de fornecedores e despesas da loja, em ordem de vencimento.</p></div>
       <span className="team-icon"><Icon name="orders" size={28} /></span></div>
-    <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Lançar conta</button>
-    <label className="receivables-filter">Situação
-      <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
-        <option value="OPEN">Em aberto</option>
-        <option value="PAID">Pagas</option>
-        <option value="CANCELLED">Canceladas</option>
-        <option value="">Todas</option>
-      </select></label>
-    <label className="receivables-filter">Buscar conta
-      <input type="search" maxLength={60} value={search} placeholder="Descrição, documento ou fornecedor"
-        onChange={event => setSearch(event.target.value)} /></label>
+    <FlowToolbar>
+      <FlowField label="Situação">
+        <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
+          <option value="OPEN">Em aberto</option>
+          <option value="PAID">Pagas</option>
+          <option value="CANCELLED">Canceladas</option>
+          <option value="">Todas</option>
+        </select></FlowField>
+      <FlowField label="Buscar conta">
+        <input type="search" maxLength={60} value={search} placeholder="Descrição, documento ou fornecedor"
+          onChange={event => setSearch(event.target.value)} /></FlowField>
+      <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Lançar conta</button>
+    </FlowToolbar>
     {payables.isPending ? <p role="status">Carregando contas a pagar...</p>
       : payables.isError && !payables.data ? <QueryError query={payables} label="Não foi possível carregar as contas a pagar" />
-        : payables.data.content.length === 0 ? <p className="empty-state">Nenhuma conta nesta página.</p>
-          : <ul className="receivables-list" aria-label="Contas a pagar">{payables.data.content.map(payable =>
+        : payables.data.content.length === 0 ? <p className="flow-empty">Nenhuma conta nesta página.</p>
+          : <ul className="flow-cards" aria-label="Contas a pagar">{payables.data.content.map(payable =>
             <Row key={`${payable.id}-${payable.version}`} userId={userId} store={store} payable={payable} />)}</ul>}
     <nav className="catalog-pagination" aria-label="Páginas das contas a pagar">
       <button type="button" className="secondary-button" disabled={page === 0 || payables.isFetching}

@@ -90,3 +90,22 @@
   .flow-footer { bottom: -20px; margin: 0 -14px -20px; padding: 12px 14px max(12px, env(safe-area-inset-bottom)); }
   .flow-footer .primary-button { min-width: 0; flex: 1; }
 }
+
+.flow-fieldset { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.flow-section h3 { margin: 0; font-size: 13px; color: var(--t-34463e); }
+.flow-fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.flow-date { flex-direction: column; line-height: 1.1; }
+.flow-date b { font-size: 18px; }
+.flow-date small { font-size: 10px; letter-spacing: .6px; }
+.flow-date.late { background: color-mix(in srgb, var(--t-9b3535) 14%, transparent); color: var(--t-9b3535); }
+.flow-due { position: relative; }
+.flow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.flow-actions button { margin: 0; min-height: 44px; }
+.flow-card-extra { grid-column: 1 / -1; }
+.flow-pay { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--b-dce3dd); }
+.flow-pay .flow-field { flex: 1 1 180px; }
+@media (max-width: 640px) {
+  .flow-fields.three { grid-template-columns: 1fr; }
+  .flow-due { grid-template-columns: auto minmax(0, 1fr); }
+  .flow-due .flow-actions { grid-column: 1 / -1; }
+}
