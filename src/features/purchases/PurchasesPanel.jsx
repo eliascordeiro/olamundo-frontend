@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon'
+import { EmptyItems, FlowFooter, ItemsHeader, ProductSearch, QtyStepper, RemoveButton, StatusBadge } from '../../components/flow'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
 import { useToast } from '../../components/toastContext'
@@ -109,61 +110,63 @@ function NewReceipt({ userId, store, onCreated }) {
     </form>
   }
 
-  return <form className="customer-form" aria-label="Lançar entrada de mercadoria" onSubmit={submit}>
-    <p className="catalog-hint">A entrada soma ao estoque desta loja e atualiza o custo médio de cada produto. O preço de venda não muda.</p>
+  return <form className="customer-form flow-form" aria-label="Lançar entrada de mercadoria" onSubmit={submit}>
     <fieldset disabled={creation.sending}>
-      <div className="customer-fields">
-        <label>Buscar fornecedor
-          <input type="search" maxLength={100} value={supplierSearch} onChange={event => setSupplierSearch(event.target.value)} /></label>
-        <label>Fornecedor
-          <select aria-label="Fornecedor" value={form.supplierId} onChange={event => setForm(previous => ({ ...previous, supplierId: event.target.value, purchaseOrderId: '' }))}>
-            <option value="">Escolha...</option>
-            {(suppliers.data?.content ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select></label>
-        {form.supplierId && (pendingOrders.data?.content.length ?? 0) > 0 && <label>Pedido de compra
+      <div className="flow-section">
+        <div className="flow-fields">
+          <label className="flow-field"><span>Buscar fornecedor</span>
+            <input type="search" maxLength={100} value={supplierSearch} placeholder="Nome do fornecedor" onChange={event => setSupplierSearch(event.target.value)} /></label>
+          <label className="flow-field"><span>Fornecedor</span>
+            <select aria-label="Fornecedor" value={form.supplierId} onChange={event => setForm(previous => ({ ...previous, supplierId: event.target.value, purchaseOrderId: '' }))}>
+              <option value="">Escolha...</option>
+              {(suppliers.data?.content ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select></label>
+        </div>
+        {form.supplierId && (pendingOrders.data?.content.length ?? 0) > 0 && <label className="flow-field"><span>Pedido de compra</span>
           <select aria-label="Pedido de compra" value={form.purchaseOrderId} onChange={event => { set('purchaseOrderId', event.target.value); if (!event.target.value) setLines([]) }}>
             <option value="">Sem pedido</option>
             {pendingOrders.data.content.map(order => <option key={order.id} value={order.id}>Pedido nº {order.number} · previsão {isoDate(order.expectedDate)}</option>)}
           </select></label>}
-        <label>Número da nota
-          <input maxLength={30} value={form.documentNumber} onChange={event => set('documentNumber', event.target.value)} /></label>
-        <label>Data da nota
-          <input type="date" value={form.documentDate} onChange={event => set('documentDate', event.target.value)} /></label>
-        <label>Observação
-          <input maxLength={500} value={form.notes} onChange={event => set('notes', event.target.value)} /></label>
       </div>
-      <label>Adicionar produto
-        <input type="search" maxLength={100} value={productSearch} placeholder="Nome ou código (2 letras ou mais)"
-          onChange={event => setProductSearch(event.target.value)} /></label>
-      {found.data?.content.length > 0 && productSearch.trim().length >= 2 && <ul className="receivables-list" aria-label="Produtos encontrados">
-        {found.data.content.map(product => <li key={product.id} className="receivable">
-          <div className="receivable-main"><strong>{product.name}</strong><span>{product.sku}</span></div>
-          <button type="button" className="secondary-button" aria-label={`Adicionar ${product.name} à entrada`}
-            onClick={() => addProduct(product)}>Adicionar</button></li>)}</ul>}
-      {lines.length > 0 && <ul className="receivables-list" aria-label="Itens da entrada">
-        {lines.map(line => <li key={line.productId} className="receivable">
-          <div className="receivable-main"><strong>{line.name}</strong><span>{line.sku}</span>
-            <span>Subtotal {lineCents(line) === null ? '—' : fromCents(lineCents(line))}</span></div>
-          <div className="payment-row">
-            <label>Quantidade de {line.name}
-              <input inputMode="numeric" maxLength={7} value={line.quantity} onChange={event => setLine(line.productId, 'quantity', event.target.value)} /></label>
-            <label>Custo unitário de {line.name} (R$)
-              <input inputMode="decimal" maxLength={13} value={line.unitCost} onChange={event => setLine(line.productId, 'unitCost', event.target.value)} /></label>
-            <button type="button" className="secondary-button" aria-label={`Remover ${line.name}`}
-              onClick={() => setLines(previous => previous.filter(item => item.productId !== line.productId))}>Remover</button>
-          </div></li>)}</ul>}
-      <p><strong>Total da nota: {fromCents(total)}</strong></p>
-      <label className="team-checkbox"><input type="checkbox" checked={form.pay} onChange={event => set('pay', event.target.checked)} />
-        Gerar contas a pagar</label>
-      {form.pay && <div className="customer-fields">
-        <label>Parcelas
-          <input inputMode="numeric" maxLength={2} value={form.installments} onChange={event => set('installments', event.target.value)} /></label>
-        <label>Primeiro vencimento
-          <input type="date" value={form.firstDueDate} onChange={event => set('firstDueDate', event.target.value)} /></label>
-      </div>}
+      <div className="flow-fields">
+        <label className="flow-field"><span>Número da nota</span>
+          <input maxLength={30} value={form.documentNumber} onChange={event => set('documentNumber', event.target.value)} /></label>
+        <label className="flow-field"><span>Data da nota</span>
+          <input type="date" value={form.documentDate} onChange={event => set('documentDate', event.target.value)} /></label>
+      </div>
+      <label className="flow-field"><span>Observação (opcional)</span>
+        <input maxLength={500} value={form.notes} onChange={event => set('notes', event.target.value)} /></label>
+      <ProductSearch value={productSearch} onChange={setProductSearch} results={found.data?.content} fetching={found.isFetching}
+        onAdd={addProduct} addLabel={product => `Adicionar ${product.name} à entrada`}
+        isAdded={product => lines.some(line => line.productId === product.id)} />
+      {lines.length === 0
+        ? <EmptyItems>Busque um produto acima ou escolha um pedido de compra para trazer os itens pendentes.</EmptyItems>
+        : <>
+          <ItemsHeader count={lines.length} />
+          <ul className="flow-items" aria-label="Itens da entrada">
+            {lines.map(line => <li key={line.productId} className="flow-item with-cost">
+              <div className="flow-info"><strong>{line.name}</strong><span>{line.sku}</span>
+                <span className="flow-subtotal">Subtotal {lineCents(line) === null ? '—' : fromCents(lineCents(line))}</span></div>
+              <label className="flow-cost"><span>Custo unitário de {line.name} (R$)</span>
+                <input inputMode="decimal" maxLength={13} value={line.unitCost} onChange={event => setLine(line.productId, 'unitCost', event.target.value)} /></label>
+              <QtyStepper name={line.name} value={line.quantity} onChange={quantity => setLine(line.productId, 'quantity', quantity)} />
+              <RemoveButton name={line.name} onClick={() => setLines(previous => previous.filter(item => item.productId !== line.productId))} />
+            </li>)}</ul></>}
+      <div className="flow-section">
+        <label className="flow-check"><input type="checkbox" checked={form.pay} onChange={event => set('pay', event.target.checked)} />
+          Gerar contas a pagar</label>
+        {form.pay && <div className="flow-fields">
+          <label className="flow-field"><span>Parcelas</span>
+            <input inputMode="numeric" maxLength={2} value={form.installments} onChange={event => set('installments', event.target.value)} /></label>
+          <label className="flow-field"><span>Primeiro vencimento</span>
+            <input type="date" value={form.firstDueDate} onChange={event => set('firstDueDate', event.target.value)} /></label>
+        </div>}
+      </div>
     </fieldset>
     {error && <div className="alert alert-error" role="alert">{error}</div>}
-    <button className="primary-button" type="submit" disabled={creation.sending}>{creation.sending ? 'Lançando...' : 'Lançar entrada'}</button>
+    <FlowFooter summary="Soma ao estoque e atualiza o custo médio" total={`Total da nota: ${fromCents(total)}`}>
+      <button className="primary-button" type="submit" disabled={creation.sending}>{creation.sending ? 'Lançando...' : 'Lançar entrada'}</button>
+    </FlowFooter>
   </form>
 }
 
@@ -188,27 +191,35 @@ function Detail({ userId, store, id, onCancelled }) {
   if (query.isError) return <QueryError query={query} label="Não foi possível consultar a entrada" />
   const receipt = query.data
   return <section aria-label={`Entrada NF ${receipt.documentNumber}`}>
-    <p><strong>NF {receipt.documentNumber}</strong> · {receipt.supplierName} · {isoDate(receipt.documentDate)} · {statusNames[receipt.status]}</p>
-    <p>Total {money(receipt.total)}{receipt.notes && ` · ${receipt.notes}`}{receipt.purchaseOrderNumber && ` · Pedido nº ${receipt.purchaseOrderNumber}`}</p>
-    {receipt.status === 'CANCELLED' && <p className="catalog-hint">Cancelada: {receipt.cancelReason}</p>}
-    <ul className="receivables-list" aria-label="Itens da entrada">{receipt.lines.map(line => <li key={line.lineNo} className="receivable">
-      <div className="receivable-main"><strong>{line.productName}</strong>
+    <div className="flow-detail-head">
+      <div className="flow-detail-meta">
+        <span><strong>NF {receipt.documentNumber}</strong></span>
+        <span>{receipt.supplierName}</span>
+        <span>{isoDate(receipt.documentDate)}</span>
+        <StatusBadge negative={receipt.status === 'CANCELLED'}>{statusNames[receipt.status]}</StatusBadge>
+      </div>
+      <p className="flow-money">Total {money(receipt.total)}{receipt.purchaseOrderNumber && <span className="flow-hint"> · Pedido nº {receipt.purchaseOrderNumber}</span>}</p>
+      {receipt.notes && <p className="flow-hint">{receipt.notes}</p>}
+      {receipt.status === 'CANCELLED' && <p className="flow-hint">Cancelada: {receipt.cancelReason}</p>}
+    </div>
+    <ul className="flow-items" aria-label="Itens da entrada">{receipt.lines.map(line => <li key={line.lineNo} className="flow-line">
+      <div className="flow-info"><strong>{line.productName}</strong>
         <span>{line.quantity} × {money(line.unitCost)} = {money(line.lineTotal)}</span>
         <span>Custo: {line.previousCost ? money(line.previousCost) : 'sem custo'} → {money(line.newCost)}</span></div></li>)}</ul>
-    {receipt.payables.length > 0 && <ul className="receivables-list" aria-label="Contas a pagar da entrada">{receipt.payables.map(payable =>
-      <li key={payable.id} className="receivable"><div className="receivable-main">
+    {receipt.payables.length > 0 && <ul className="flow-items" style={{ marginTop: 16 }} aria-label="Contas a pagar da entrada">{receipt.payables.map(payable =>
+      <li key={payable.id} className="flow-line"><div className="flow-info">
         <strong>Parcela {payable.installment}/{payable.installments} · {money(payable.amount)}</strong>
         <span>vence em {isoDate(payable.dueDate)} · {{ OPEN: 'Em aberto', PAID: 'Paga', CANCELLED: 'Cancelada' }[payable.status]}</span></div></li>)}</ul>}
-    {receipt.status === 'POSTED' && !asking && <button type="button" className="secondary-button" onClick={() => setAsking(true)}>Cancelar entrada</button>}
-    {asking && <form onSubmit={cancel} aria-label="Cancelar entrada" className="receivable-pay">
-      <p className="catalog-hint">O estoque será estornado e as parcelas em aberto canceladas. O custo médio já gravado não volta ao valor anterior.</p>
-      <label>Motivo<input maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
+    {receipt.status === 'POSTED' && !asking && <button type="button" className="secondary-button" style={{ marginTop: 16 }} onClick={() => setAsking(true)}>Cancelar entrada</button>}
+    {asking && <form onSubmit={cancel} aria-label="Cancelar entrada" className="flow-cancel-box">
+      <p className="flow-hint">O estoque será estornado e as parcelas em aberto canceladas. O custo médio já gravado não volta ao valor anterior.</p>
+      <label className="flow-field"><span>Motivo</span><input maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
       <div className="order-actions">
         <button type="submit" className="primary-button" disabled={cancellation.isPending}>{cancellation.isPending ? 'Cancelando...' : 'Confirmar cancelamento'}</button>
         <button type="button" className="secondary-button" disabled={cancellation.isPending} onClick={() => { setAsking(false); setError('') }}>Voltar</button>
       </div>
     </form>}
-    {error && <div className="alert alert-error" role="alert">{error}</div>}
+    {error && <div className="alert alert-error" role="alert" style={{ marginTop: 12 }}>{error}</div>}
   </section>
 }
 
@@ -242,29 +253,30 @@ export default function PurchasesPanel({ userId, store }) {
     <div className="catalog-heading"><div><span className="section-eyebrow">ENTRADA DE MERCADORIA</span><h2>Compras</h2>
       <p>Notas recebidas dos fornecedores: somam ao estoque, atualizam o custo médio e podem gerar as contas a pagar.</p></div>
       <span className="team-icon"><Icon name="truck" size={28} /></span></div>
-    <div className="order-actions">
-      <button type="button" className={view === 'receipts' ? 'primary-button' : 'secondary-button'} aria-pressed={view === 'receipts'}
-        onClick={() => setView('receipts')}>Entradas</button>
-      <button type="button" className={view === 'orders' ? 'primary-button' : 'secondary-button'} aria-pressed={view === 'orders'}
-        onClick={() => setView('orders')}>Pedidos</button>
+    <div className="flow-tabs" role="group" aria-label="Seção de compras">
+      <button type="button" aria-pressed={view === 'receipts'} onClick={() => setView('receipts')}>Entradas</button>
+      <button type="button" aria-pressed={view === 'orders'} onClick={() => setView('orders')}>Pedidos</button>
     </div>
     {view === 'orders' ? <PurchaseOrdersView userId={userId} store={store} /> : <>
-    <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Lançar entrada</button>
-    <label className="receivables-filter">Situação
-      <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
-        <option value="">Todas</option>
-        <option value="POSTED">Lançadas</option>
-        <option value="CANCELLED">Canceladas</option>
-      </select></label>
-    <label className="receivables-filter">Buscar entrada
-      <input type="search" maxLength={60} value={search} placeholder="Nota ou fornecedor" onChange={event => setSearch(event.target.value)} /></label>
+    <div className="flow-toolbar">
+      <label className="flow-field"><span>Buscar entrada</span>
+        <input type="search" maxLength={60} value={search} placeholder="Nota ou fornecedor" onChange={event => setSearch(event.target.value)} /></label>
+      <label className="flow-field"><span>Situação</span>
+        <select value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
+          <option value="">Todas</option>
+          <option value="POSTED">Lançadas</option>
+          <option value="CANCELLED">Canceladas</option>
+        </select></label>
+      <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Lançar entrada</button>
+    </div>
     {receipts.isPending ? <p role="status">Carregando entradas...</p>
       : receipts.isError && !receipts.data ? <QueryError query={receipts} label="Não foi possível carregar as entradas" />
         : receipts.data.content.length === 0 ? <p className="empty-state">Nenhuma entrada nesta página.</p>
-          : <ul className="receivables-list" aria-label="Entradas de mercadoria">{receipts.data.content.map(receipt =>
-            <li key={receipt.id} className="receivable">
-              <div className="receivable-main"><strong>NF {receipt.documentNumber} · {receipt.supplierName}</strong>
-                <span>{isoDate(receipt.documentDate)} · {money(receipt.total)} · {statusNames[receipt.status]}</span></div>
+          : <ul className="flow-cards" aria-label="Entradas de mercadoria">{receipts.data.content.map(receipt =>
+            <li key={receipt.id} className="flow-card">
+              <span className="flow-number">NF</span>
+              <div className="flow-info"><strong>NF {receipt.documentNumber} · {receipt.supplierName}</strong>
+                <span>{isoDate(receipt.documentDate)} · {money(receipt.total)} · <StatusBadge negative={receipt.status === 'CANCELLED'}>{statusNames[receipt.status]}</StatusBadge></span></div>
               <button type="button" className="secondary-button" aria-label={`Abrir NF ${receipt.documentNumber}`}
                 onClick={() => setSelectedId(receipt.id)}>Abrir</button></li>)}</ul>}
     <nav className="catalog-pagination" aria-label="Páginas das entradas">
