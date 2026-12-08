@@ -3,6 +3,7 @@ const workspaceSections = [
   { id: 'catalog', label: 'Catálogo', icon: 'products' },
   { id: 'inventory', label: 'Estoque', icon: 'inventory' },
   { id: 'purchases', label: 'Compras', icon: 'truck' },
+  { id: 'transfers', label: 'Transferências', icon: 'truck' },
   { id: 'orders', label: 'Vendas', icon: 'orders' },
   { id: 'cash', label: 'Caixa do dia', icon: 'orders' },
   { id: 'deliveries', label: 'Entregas', icon: 'truck' },
