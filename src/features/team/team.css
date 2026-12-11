@@ -5,9 +5,10 @@
 .team-policy p { font-size: 13px; line-height: 1.7; }
 .team-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .team-section-heading h3 { font-size: 15px; }
-.team-list { list-style: none; padding: 0; margin: 18px 0; }
-.team-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--b-e1e9e2); }
-.team-list li.team-selected { background: var(--g-f7faf6); }
+.team-list { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px; }
+.team-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 14px 16px; border: 1px solid var(--b-dfe7df); border-radius: 12px; background: var(--g-ffffff); }
+.team-list li.team-selected { background: var(--g-f1f7f2); border-color: var(--g-25614d); }
+.team-section-heading + .primary-button { margin-top: 14px; }
 .modal-body .team-form:first-child { margin-top: 0; }
 .team-person { flex: 1; min-width: 100px; overflow-wrap: anywhere; }
 .team-person h3 { font-size: 15px; }
@@ -17,11 +18,11 @@
 .team-detail { margin-top: 24px; padding: 20px; border: 1px solid var(--b-dfe8df); border-radius: 12px; min-width: 0; }
 .team-detail .catalog-heading h3 { font-size: 16px; }
 .team-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.team-form { margin-top: 20px; padding: 20px; border-radius: 12px; background: var(--g-f7faf6); min-width: 0; }
+.team-form { margin-top: 12px; padding: 18px; border: 1px solid var(--b-dce3dd); border-radius: 12px; background: var(--g-f7faf6); min-width: 0; }
 .team-form h3 { font-size: 16px; margin-bottom: 14px; }
 .team-form fieldset { border: 0; padding: 0; min-width: 0; }
 .team-form label { display: block; font-size: 12px; font-weight: 600; color: var(--t-34463e); }
-.team-form input:not([type="checkbox"]) { display: block; width: 100%; min-width: 0; margin-top: 8px; border: 1px solid var(--b-dce3dd); border-radius: 8px; padding: 12px; background: var(--g-ffffff); color: var(--t-203d31); font: inherit; }
+.team-form input:not([type="checkbox"]) { display: block; width: 100%; min-width: 0; min-height: 46px; margin-top: 6px; border: 1px solid var(--b-dce3dd); border-radius: 8px; padding: 0 14px; background: var(--g-ffffff); color: var(--t-203d31); font: inherit; }
 .team-form .team-checkbox { display: flex; align-items: center; gap: 10px; margin: 18px 0; }
 .team-checkbox input { width: 18px; height: 18px; accent-color: var(--g-25614d); }
 .team-form button { margin-top: 16px; }

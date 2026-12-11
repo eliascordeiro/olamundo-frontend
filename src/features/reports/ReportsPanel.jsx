@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FlowField, FlowToolbar } from '../../components/flow'
 import QueryError from '../../components/QueryError'
 import { useToast } from '../../components/toastContext'
 import { fromCents, isoDate, money, serverCents } from '../payments/format'
@@ -97,7 +98,7 @@ function RatesPanel({ userId, store }) {
   const rates = useCommissionRates(userId, store.id, true)
   if (rates.isPending) return <p role="status">Carregando taxas...</p>
   if (rates.isError) return <QueryError query={rates} label="Não foi possível carregar as taxas de comissão" />
-  if (rates.data.length === 0) return <p className="empty-state">Nenhum grupo de produtos cadastrado.</p>
+  if (rates.data.length === 0) return <p className="flow-empty">Nenhum grupo de produtos cadastrado.</p>
   return <>
     <p className="catalog-hint">A comissão usa a taxa própria da loja para o grupo; sem ela, a taxa do grupo. A taxa é congelada
       na confirmação da venda: mudanças só valem para vendas confirmadas depois.</p>
@@ -129,19 +130,19 @@ export default function ReportsPanel({ userId, store }) {
       <div><span className="section-eyebrow">VENDAS E COMISSÕES</span><h2>Relatórios</h2>
         <p>Somente vendas confirmadas; vendas canceladas não entram. Dias no horário de Brasília.</p></div>
     </div>
-    <div className="reports-controls">
-      <label>Relatório<select value={kind} onChange={event => setKind(event.target.value)}>
-        {available.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+    <FlowToolbar>
+      <FlowField label="Relatório"><select value={kind} onChange={event => setKind(event.target.value)}>
+        {available.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></FlowField>
       {isReport && <>
-        <label>De<input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} /></label>
-        <label>Até<input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></label>
+        <FlowField label="De"><input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} /></FlowField>
+        <FlowField label="Até"><input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></FlowField>
       </>}
-    </div>
+    </FlowToolbar>
     {!isReport ? <RatesPanel userId={userId} store={store} />
       : !from || !to ? <p className="catalog-hint">Informe o período.</p>
         : report.isPending ? <p role="status">Carregando relatório...</p>
           : report.isError ? <QueryError query={report} label="Não foi possível carregar o relatório" />
-            : report.data.length === 0 ? <p className="empty-state">Nenhuma venda confirmada neste período.</p>
+            : report.data.length === 0 ? <p className="flow-empty">Nenhuma venda confirmada neste período.</p>
               : <Report rows={report.data} />}
   </section>
 }

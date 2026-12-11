@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import '../../components/flow.css'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
@@ -209,7 +210,7 @@ function OwnerTeam({ userId, store }) {
     {query.isPending ? <p role="status">Carregando vendedores...</p>
       : query.isError ? <QueryError query={query} label="Não foi possível carregar os vendedores" />
         : <>
-          {query.data.content.length === 0 ? <p className="empty-state">Nenhum vendedor nesta página.</p>
+          {query.data.content.length === 0 ? <p className="flow-empty">Nenhum vendedor nesta página.</p>
             : <ul className="team-list" aria-label={`Vendedores de ${store.name}`}>{query.data.content.map(seller =>
               <li key={seller.id} className={selectedId === seller.id ? 'team-selected' : undefined}>
                 <span className="team-avatar"><Icon name="user" size={22} /></span>
@@ -249,6 +250,6 @@ export default function TeamPanel({ userId, store }) {
       <p>O proprietário gerencia o cadastro comercial. Contas e permissões continuam independentes.
         Vendas e comissões ainda não utilizam este cadastro; nenhum dado legado foi importado.</p></div>
     {store.role === 'OWNER' ? <OwnerTeam userId={userId} store={store} />
-      : <p className="empty-state">Somente o proprietário pode gerenciar a equipe desta loja.</p>}
+      : <p className="flow-empty">Somente o proprietário pode gerenciar a equipe desta loja.</p>}
   </section>
 }
