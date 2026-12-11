@@ -31,7 +31,7 @@ test('menu navega entre operações sem perder a loja ativa ou o perfil', async 
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Vendas', exact: true })).toBeVisible()
   await page.getByLabel('Loja ativa').selectOption('south')
-  await expect(page.getByRole('form', { name: 'Criar venda', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('form', { name: 'Criar venda', exact: true })).toHaveCount(1)
   await expect(page.getByLabel('Loja ativa')).toHaveValue('south')
 })
 

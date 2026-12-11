@@ -8,6 +8,7 @@ import { useUnsavedGuard } from '../../components/modalGuard'
 import { useToast } from '../../components/toastContext'
 import OrdersPanel from '../orders/OrdersPanel'
 import { useCreateOrder, useOrderDraft } from '../orders/queries'
+import '../../components/flow.css'
 import Icon from '../../components/Icon'
 import { RetailOverview } from '../retail/RetailPages'
 import TeamPanel from '../team/TeamPanel'
@@ -188,7 +189,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   function productList(label, action) {
     if (products.isPending) return <p role="status">Carregando produtos...</p>
     if (products.isError) return <QueryError query={products} label="Não foi possível carregar os produtos" />
-    if (products.data.content.length === 0) return <p className="empty-state">Nenhum produto nesta página.</p>
+    if (products.data.content.length === 0) return <p className="flow-empty">Nenhum produto nesta página.</p>
     const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
     const term = normalize(search.trim())
     const visibleProducts = products.data.content.filter(product => normalize(`${product.name} ${product.sku}`).includes(term))
@@ -197,7 +198,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
         Buscar nesta página<input type="search" value={search} maxLength={120} placeholder="Nome do produto ou SKU"
           onChange={event => setSearch(event.target.value)} />
       </label><p className="catalog-hint">Busca somente nos {products.data.content.length} produtos desta página. Use a paginação para consultar os demais.</p></div>
-      {visibleProducts.length === 0 && <p className="empty-state" role="status">Nenhum produto encontrado nesta página. Ajuste a busca ou consulte outra página.</p>}
+      {visibleProducts.length === 0 && <p className="flow-empty" role="status">Nenhum produto encontrado nesta página. Ajuste a busca ou consulte outra página.</p>}
       <ul className="product-list" aria-label={label}>{visibleProducts.map((product) =>
       <li key={product.id}>
         <span className="product-tile-icon" aria-hidden="true"><Icon name="products" size={24} /></span>
@@ -337,7 +338,7 @@ export default function StoreCatalog({ userId, section, onSectionChange, canCrea
       : stores.isError && !stores.data ? <QueryError query={stores} label="Não foi possível carregar as lojas" />
         : <>
           {availableStores.length === 0
-            ? <p className="empty-state">{canCreateStore
+            ? <p className="flow-empty">{canCreateStore
               ? 'Você ainda não tem lojas. Crie a primeira abaixo.'
               : 'Você ainda não participa de uma loja. Solicite um vínculo ao proprietário.'}</p>
             : <label className="store-select">Loja ativa
