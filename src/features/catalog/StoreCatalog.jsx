@@ -6,7 +6,7 @@ import QueryError from '../../components/QueryError'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
 import { useToast } from '../../components/toastContext'
-import OrdersPanel from '../orders/OrdersPanel'
+import OrdersPanel, { priceText } from '../orders/OrdersPanel'
 import { useCreateOrder, useOrderDraft } from '../orders/queries'
 import '../../components/flow.css'
 import Icon from '../../components/Icon'
@@ -171,7 +171,7 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
       setOrderError('A venda aceita no máximo 50 produtos distintos.')
       return
     }
-    draft.setItems(previous => [...previous, { productId: product.id, name: product.name, sku: product.sku, price: product.price, quantity: '1' }])
+    draft.setItems(previous => [...previous, { productId: product.id, name: product.name, sku: product.sku, price: priceText(product.price), quantity: '1' }])
     onSectionChange('orders')
   }
 

@@ -23,9 +23,12 @@ const statusName = status => ({ DRAFT: 'Rascunho', CONFIRMED: 'Confirmado', CANC
 
 // Order monetary fields are decimal strings; keep all digits, including totals beyond Number's precision.
 function money(value) {
-  const [whole, cents] = value.split('.')
-  return `R$ ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${cents}`
+  const [whole, cents = '00'] = String(value).split('.')
+  return `R$ ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${cents.padEnd(2, '0')}`
 }
+
+// The catalog returns prices as numbers; sales drafts keep decimal strings.
+export const priceText = value => value == null ? value : centsText(toCents(value))
 
 function OrderDetail({ userId, store, orderId }) {
   const order = useOrder(userId, store.id, orderId)
@@ -175,7 +178,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
     draft.setItems(previous => existing
       ? previous.map(item => item.productId === product.id
         ? { ...item, quantity: String(Math.min(Number(item.quantity) + 1 || 1, 2147483647)) } : item)
-      : [...previous, { productId: product.id, name: product.name, sku: product.sku, price: product.price, quantity: '1' }])
+      : [...previous, { productId: product.id, name: product.name, sku: product.sku, price: priceText(product.price), quantity: '1' }])
     setProductSearch('')
   }
 
