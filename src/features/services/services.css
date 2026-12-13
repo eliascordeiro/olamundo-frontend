@@ -1,0 +1,7 @@
+.service-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+.service-config-grid { display: grid; gap: 18px; }
+.service-block { padding: 14px 16px; border: 1px solid var(--b-dfe7df); border-radius: 12px; background: var(--g-ffffff); }
+.service-block h3 { margin: 0 0 8px; }
+.service-rate-input { width: 90px; min-height: 40px; padding: 0 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; text-align: right; }
+.service-product { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--b-dfe7df); }
+.service-product span small { display: block; opacity: .7; }

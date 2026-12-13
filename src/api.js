@@ -246,3 +246,26 @@ export const cancelCustomerReceipt = (storeId, id, change) => post(`${customerRe
 const storeProfilePath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/profile`
 export const getStoreProfile = (storeId, { signal } = {}) => request(storeProfilePath(storeId), { signal })
 export const saveStoreProfile = (storeId, profile) => post(storeProfilePath(storeId), profile)
+
+const servicesBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
+const id = value => encodeURIComponent(value)
+export const createAssembler = (storeId, assembler) => post(`${servicesBase(storeId)}/assemblers`, assembler)
+export const updateAssembler = (storeId, assemblerId, change) => post(`${servicesBase(storeId)}/assemblers/${id(assemblerId)}`, change)
+export const getServiceTypes = (storeId, { signal } = {}) => request(`${servicesBase(storeId)}/service-types`, { signal })
+export const createServiceType = (storeId, type) => post(`${servicesBase(storeId)}/service-types`, type)
+export const updateServiceType = (storeId, typeId, change) => post(`${servicesBase(storeId)}/service-types/${id(typeId)}`, change)
+export const getServiceRates = (storeId, typeId, { signal } = {}) =>
+  request(`${servicesBase(storeId)}/service-types/${id(typeId)}/rates`, { signal })
+export const saveServiceRate = (storeId, typeId, groupId, rate) =>
+  post(`${servicesBase(storeId)}/service-types/${id(typeId)}/rates/${id(groupId)}`, rate)
+export const getServiceProducts = (storeId, typeId, { q = '', page = 0, size = 20, signal } = {}) =>
+  request(`${servicesBase(storeId)}/service-types/${id(typeId)}/products?page=${page}&size=${size}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { signal })
+export const markServiceProduct = (storeId, typeId, productId, enabled) =>
+  post(`${servicesBase(storeId)}/service-types/${id(typeId)}/products/${id(productId)}`, { enabled })
+export const getServices = (storeId, { status = '', typeId = '', providerId = '', q = '', page = 0, size = 20, signal } = {}) =>
+  request(`${servicesBase(storeId)}/services?page=${page}&size=${size}${status ? `&status=${status}` : ''}${typeId ? `&typeId=${id(typeId)}` : ''}${providerId ? `&providerId=${id(providerId)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { signal })
+export const getServicesReport = (storeId, { from, to, typeId = '', providerId = '', signal } = {}) =>
+  request(`${servicesBase(storeId)}/services/report?from=${id(from)}&to=${id(to)}${typeId ? `&typeId=${id(typeId)}` : ''}${providerId ? `&providerId=${id(providerId)}` : ''}`, { signal })
+export const assignService = (storeId, serviceId, change) => post(`${servicesBase(storeId)}/services/${id(serviceId)}/assign`, change)
+export const completeService = (storeId, serviceId, version) => post(`${servicesBase(storeId)}/services/${id(serviceId)}/complete`, { version })
+export const cancelService = (storeId, serviceId, version) => post(`${servicesBase(storeId)}/services/${id(serviceId)}/cancel`, { version })

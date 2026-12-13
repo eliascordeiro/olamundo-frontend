@@ -46,6 +46,10 @@ export async function mockQueryApi(page, { user = null } = {}) {
     payables: [],
     dailyExpenses: [],
     storeProfile: null,
+    serviceTypes: [],
+    serviceRates: [],
+    serviceProducts: [],
+    services: [],
     customerReceipts: [],
     goodsReceipts: [],
     purchaseOrders: [],
@@ -289,6 +293,57 @@ export async function mockQueryApi(page, { user = null } = {}) {
     if (method === 'GET' && customerDetailRoute) {
       const found = state.customers.find(item => item.id === customerDetailRoute[1])
       return found ? respond(200, found) : respond(404, { message: 'Cliente nao encontrado.' })
+    }
+    const serviceTypesRoute = path.match(/^\/api\/stores\/[^/]+\/service-types(?:\/([^/]+)(?:\/(rates|products)(?:\/([^/]+))?)?)?$/)
+    if (serviceTypesRoute) {
+      const [, typeId, sub, subId] = serviceTypesRoute
+      if (method === 'GET') {
+        if (!typeId) return respond(200, state.serviceTypes)
+        if (sub === 'rates') return respond(200, state.serviceRates)
+        const term = (url.searchParams.get('q') ?? '').toLowerCase()
+        return respond(200, slice(state.serviceProducts.filter(item => item.name.toLowerCase().includes(term))))
+      }
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      if (!typeId) {
+        const created = { id: crypto.randomUUID(), name: body.name, active: true, version: 0 }
+        state.serviceTypes.push(created)
+        return respond(200, created)
+      }
+      if (sub === 'rates') {
+        const rate = state.serviceRates.find(item => item.groupId === subId)
+        Object.assign(rate, { discount: Number(body.discount).toFixed(2), commission: Number(body.commission).toFixed(2) })
+        return respond(200, state.serviceRates)
+      }
+      if (sub === 'products') {
+        Object.assign(state.serviceProducts.find(item => item.productId === subId), { enabled: body.enabled })
+        return respond(200, {})
+      }
+      const type = state.serviceTypes.find(item => item.id === typeId)
+      Object.assign(type, { name: body.name, active: body.active, version: type.version + 1 })
+      return respond(200, type)
+    }
+    const servicesRoute = path.match(/^\/api\/stores\/[^/]+\/services(?:\/(report)|\/([^/]+)\/(assign|complete|cancel))?$/)
+    if (servicesRoute) {
+      const [, report, jobId, step] = servicesRoute
+      if (method === 'GET') {
+        const status = url.searchParams.get('status')
+        const rows = state.services.filter(item => !status || item.status === status)
+        return respond(200, report ? state.services.filter(item => item.status === 'DONE') : slice(rows))
+      }
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      const job = state.services.find(item => item.id === jobId)
+      if (!job) return respond(404, { message: 'Servico nao encontrado.' })
+      if (body.version !== job.version) return respond(409, { message: 'Servico alterado em outra operacao.' })
+      if (step === 'assign') {
+        const provider = state.assemblers.find(item => item.id === body.providerId)
+        Object.assign(job, { providerId: body.providerId, providerName: provider?.name ?? null, scheduledDate: body.scheduledDate ?? null, version: job.version + 1 })
+      } else if (step === 'complete') {
+        Object.assign(job, { status: 'DONE', completedAt: '2030-03-05T15:00:00Z', baseAmount: '1360.00', commissionRate: '6.50',
+          commissionAmount: '88.40', version: job.version + 1 })
+      } else Object.assign(job, { status: 'CANCELLED', version: job.version + 1 })
+      return respond(200, job)
     }
     const payablesRoute = path.match(/^\/api\/stores\/[^/]+\/payables(?:\/([^/]+)\/(pay|cancel))?$/)
     if (payablesRoute) {
