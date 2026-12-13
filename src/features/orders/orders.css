@@ -38,3 +38,5 @@
   .order-detail { position: absolute; left: 0; top: 0; width: 100%; border: 0; }
   .order-detail button, .order-detail form { display: none; }
 }
+.orders-history-header { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--b-dfe7df); scroll-margin-top: 12px; }
+.orders-history-actions { display: flex; gap: 8px; flex-wrap: wrap; }

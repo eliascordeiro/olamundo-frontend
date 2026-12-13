@@ -24,6 +24,12 @@ async function add(page, name = 'Produto Norte') {
 async function orders(page) {
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
+}
+
+async function showHistory(page) {
+  const toggle = page.getByRole('button', { name: 'Ver vendas da loja', exact: true })
+  if (await toggle.isVisible()) await toggle.click()
 }
 
 async function viewStock(page, name) {
@@ -152,10 +158,12 @@ test('colaborador cria vendas mas nao confirma; dados nao atravessam lojas', asy
   await page.getByRole('button', { name: 'Catálogo', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Adicionar Produto Sul à venda', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await expect(page.getByText('Nenhuma venda nesta página.', { exact: true })).toBeVisible()
   api.stores[0].role = 'STAFF'
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Total da venda:')).toContainText('R$ 0,10')
   await expect(page.getByRole('form', { name: 'Criar venda', exact: true })).toBeVisible()
@@ -173,6 +181,7 @@ test('lista e detalhe exibem erros recuperaveis e pagina vendas no celular', asy
   }))
   api.ordersStatus.north = 503
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await expect(page.getByRole('alert')).toContainText('Não foi possível listar')
   delete api.ordersStatus.north
   await page.getByRole('button', { name: 'Tentar novamente', exact: true }).click()
@@ -199,6 +208,7 @@ test('logout limpa rascunho e criacao incerta antes da proxima conta', async ({ 
   await page.getByRole('button', { name: 'Entrar no workspace', exact: true }).click()
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await expect(page.getByLabel('Quantidade de Produto Norte')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Confirmar mesmo rascunho', exact: true })).toHaveCount(0)
   expect(writes(api)).toHaveLength(1)
@@ -225,9 +235,11 @@ test('lista atrasada de outra loja nao reaparece e revogacao bloqueia confirmaca
   let release
   api.holdOrders.south = new Promise(resolve => { release = resolve })
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await expect.poll(() => api.calls.some(call => call.path === '/api/stores/south/orders')).toBe(true)
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await expect(page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true })).toBeVisible()
   release()
   await expect(page.getByRole('heading', { name: 'Vendas — Loja Sul', exact: true })).toHaveCount(0)
@@ -273,6 +285,7 @@ test('gerente cancela confirmado, devolve estoque e preserva valores e auditoria
   await page.reload()
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Cancelado')
   await expect(page.getByRole('button', { name: 'Cancelar venda', exact: true })).toHaveCount(0)
@@ -329,9 +342,11 @@ test('cancelamento incerto preserva motivo por venda e loja sem repetir POST aut
   await expect(page.getByRole('alert')).toContainText('Cancelamento recusado')
   await page.getByLabel('Loja ativa').selectOption('south')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toHaveCount(0)
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toHaveValue('Motivo preservado')
   await expect(page.getByLabel('Motivo do cancelamento', { exact: true })).toBeDisabled()
@@ -380,6 +395,7 @@ test('revogacao de permissao recusa cancelamento e STAFF apenas consulta auditor
   await page.getByLabel('Loja ativa').selectOption('south')
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Motivo: Cancelado pelo gerente', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Cancelar venda', exact: true })).toHaveCount(0)
@@ -397,11 +413,13 @@ test('resposta tardia do cancelamento nao interfere na loja ativa', async ({ pag
   await expect(page.getByRole('button', { name: 'Cancelanda venda...', exact: true })).toBeDisabled()
   await page.getByLabel('Loja ativa').selectOption('south')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   release()
   await expect(page.getByText('Nenhuma venda nesta página.', { exact: true })).toBeVisible()
   await expect(page.getByText('Motivo: Desistencia interna', { exact: true })).toHaveCount(0)
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByText('Situação:', { exact: false })).toContainText('Cancelado')
 })
@@ -421,6 +439,7 @@ test('logout descarta cancelamento incerto antes da proxima conta', async ({ pag
   await page.getByRole('button', { name: 'Entrar no workspace', exact: true }).click()
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   await page.getByRole('button', { name: `Ver venda ${api.orders.north[0].summary.id}`, exact: true }).click()
   await expect(page.getByRole('button', { name: 'Repetir mesmo cancelamento', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Cancelar venda', exact: true }).click()
@@ -505,6 +524,7 @@ test('sem loja de saida escolhida o item nao envia exitStoreId e a linha nao mos
 test('venda rapida: busca por codigo, total estimado, numero da venda e filtros', async ({ page }) => {
   const api = await setup(page, 'MANAGER')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await showHistory(page)
   const search = page.getByLabel('Adicionar produto', { exact: true })
   await search.fill('p2')
   await search.press('Enter')
@@ -528,4 +548,19 @@ test('venda rapida: busca por codigo, total estimado, numero da venda e filtros'
   await expect(page.getByRole('button', { name: /^Ver venda/ })).toBeVisible()
   await page.getByRole('combobox', { name: /^Situação/ }).selectOption('CANCELLED')
   await expect(page.getByText('Nenhuma venda nesta página.')).toBeVisible()
+})
+
+test('vendas da loja ficam recolhidas, só consultam o servidor ao expandir e podem ser ocultadas', async ({ page }) => {
+  const api = await setup(page)
+  await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  const toggle = page.getByRole('button', { name: 'Ver vendas da loja', exact: true })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByLabel('Buscar venda')).toHaveCount(0)
+  expect(api.calls.some(call => call.method === 'GET' && /\/orders(\?|$)/.test(call.path))).toBe(false)
+
+  await toggle.click()
+  await expect(page.getByLabel('Buscar venda')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ocultar vendas da loja', exact: true })).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('button', { name: 'Ocultar vendas da loja', exact: true }).click()
+  await expect(page.getByLabel('Buscar venda')).toHaveCount(0)
 })

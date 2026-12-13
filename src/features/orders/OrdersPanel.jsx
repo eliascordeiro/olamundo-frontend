@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { EmptyItems, FlowField, FlowToolbar, ItemsHeader, ProductSearch, QtyStepper, RemoveButton, StatusBadge } from '../../components/flow'
 import Modal from '../../components/Modal'
 import QueryError from '../../components/QueryError'
@@ -157,7 +157,15 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
   const [statusFilter, setStatusFilter] = useState('')
   const [orderSearch, setOrderSearch] = useState('')
   const [productSearch, setProductSearch] = useState('')
-  const orders = useOrders(userId, store.id, page, { status: statusFilter, q: orderSearch.trim() })
+  const [showOrders, setShowOrders] = useState(false)
+  const ordersRef = useRef(null)
+  const ordersListId = useId()
+  const orders = useOrders(userId, store.id, page, { status: statusFilter, q: orderSearch.trim(), enabled: showOrders })
+
+  // Ao expandir, leva o histórico para a vista sem o usuário precisar rolar.
+  useEffect(() => {
+    if (showOrders) ordersRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [showOrders])
   const found = useProductSearch(userId, store.id, productSearch.trim())
   const canWrite = store.role === 'OWNER' || store.role === 'MANAGER'
   const locked = creation.sending || Boolean(creation.pendingOperation)
@@ -290,9 +298,14 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
         </button>
       </div>
     </form>
-    <div className="flow-items-header"><h4>Vendas da loja</h4>
-      <button type="button" className="secondary-button" disabled={orders.isFetching}
-        onClick={() => orders.refetch()}>Atualizar vendas</button></div>
+    <div className="flow-items-header orders-history-header" ref={ordersRef}><h4>Vendas da loja</h4>
+      <div className="orders-history-actions">
+        {showOrders && <button type="button" className="secondary-button" disabled={orders.isFetching}
+          onClick={() => orders.refetch()}>Atualizar vendas</button>}
+        <button type="button" className="secondary-button" aria-expanded={showOrders} aria-controls={ordersListId}
+          onClick={() => setShowOrders(value => !value)}>{showOrders ? 'Ocultar vendas da loja' : 'Ver vendas da loja'}</button>
+      </div></div>
+    {showOrders && <div id={ordersListId}>
     <FlowToolbar>
       <FlowField label="Buscar venda"><input type="search" maxLength={100} value={orderSearch} placeholder="Nº da venda ou nome do cliente"
         onChange={event => { setOrderSearch(event.target.value); setPage(0) }} /></FlowField>
@@ -321,6 +334,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
         disabled={orders.isError || !orders.data?.hasNext || orders.isFetching}
         onClick={() => setPage(value => value + 1)}>Próximas vendas</button>
     </nav>
+    </div>}
     {selectedId && <Modal title="Venda" onClose={() => onSelectOrder('')}>
       <OrderDetail key={selectedId} userId={userId} store={store} orderId={selectedId} /></Modal>}
   </section>

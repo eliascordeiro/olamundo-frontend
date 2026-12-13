@@ -35,11 +35,13 @@ test('varejo mantém a venda e os valores reais ao navegar pelo futuro fluxo de 
   const orderId = api.orders.north[0].summary.id
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver vendas da loja', exact: true }).click()
   await page.getByRole('button', { name: `Ver venda ${orderId}`, exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Venda nº 1', exact: true })).toBeVisible()
   await page.reload()
   await page.getByLabel('Loja ativa').selectOption('north')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver vendas da loja', exact: true }).click()
   await page.getByRole('button', { name: `Ver venda ${orderId}`, exact: true }).click()
   await expect(page.getByText('Total da venda:')).toContainText('R$ 3.799,80')
 })
