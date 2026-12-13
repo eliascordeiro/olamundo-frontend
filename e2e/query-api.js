@@ -45,6 +45,7 @@ export async function mockQueryApi(page, { user = null } = {}) {
     receivables: [],
     payables: [],
     dailyExpenses: [],
+    storeProfile: null,
     customerReceipts: [],
     goodsReceipts: [],
     purchaseOrders: [],
@@ -274,6 +275,20 @@ export async function mockQueryApi(page, { user = null } = {}) {
       if (!item || !cancel) return respond(404, { message: 'Recibo nao encontrado.' })
       Object.assign(item, { status: 'CANCELLED', version: item.version + 1 })
       return respond(200, item)
+    }
+    if (/^\/api\/stores\/[^/]+\/profile$/.test(path)) {
+      const empty = { storeId: 'north', legalName: null, cnpj: null, stateRegistration: null, phone: null, whatsapp: null,
+        email: null, zip: null, street: null, number: null, complement: null, neighborhood: null, city: null, state: null,
+        terms: [], updatedAt: null }
+      if (method === 'GET') return respond(200, state.storeProfile ?? empty)
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      state.storeProfile = { ...empty, ...request.postDataJSON(), updatedAt: new Date().toISOString() }
+      return respond(200, state.storeProfile)
+    }
+    const customerDetailRoute = path.match(/^\/api\/stores\/[^/]+\/customers\/([^/]+)$/)
+    if (method === 'GET' && customerDetailRoute) {
+      const found = state.customers.find(item => item.id === customerDetailRoute[1])
+      return found ? respond(200, found) : respond(404, { message: 'Cliente nao encontrado.' })
     }
     const payablesRoute = path.match(/^\/api\/stores\/[^/]+\/payables(?:\/([^/]+)\/(pay|cancel))?$/)
     if (payablesRoute) {

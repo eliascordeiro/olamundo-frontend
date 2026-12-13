@@ -16,6 +16,7 @@ const workspaceSections = [
   { id: 'customers', label: 'Clientes', icon: 'user' },
   { id: 'suppliers', label: 'Fornecedores', icon: 'truck' },
   { id: 'groups', label: 'Grupos de produtos', icon: 'tag' },
+  { id: 'store-profile', label: 'Dados da loja', icon: 'store' },
   { id: 'team', label: 'Equipe e vendedores', icon: 'user' },
 ]
 

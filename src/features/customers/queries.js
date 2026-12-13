@@ -26,7 +26,7 @@ export function useCustomer(userId, storeId, id) {
   return useQuery({
     queryKey: customerKey(userId, storeId, id),
     queryFn: ({ signal }) => getCustomer(storeId, id, { signal }),
-    enabled: () => currentUser(client, userId),
+    enabled: () => Boolean(id) && currentUser(client, userId),
     staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

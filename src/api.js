@@ -242,3 +242,7 @@ export const getCustomerReceipt = (storeId, id, { signal } = {}) =>
   request(`${customerReceiptsPath(storeId)}/${encodeURIComponent(id)}`, { signal })
 export const createCustomerReceipt = (storeId, receipt) => post(customerReceiptsPath(storeId), receipt)
 export const cancelCustomerReceipt = (storeId, id, change) => post(`${customerReceiptsPath(storeId)}/${encodeURIComponent(id)}/cancel`, change)
+
+const storeProfilePath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/profile`
+export const getStoreProfile = (storeId, { signal } = {}) => request(storeProfilePath(storeId), { signal })
+export const saveStoreProfile = (storeId, profile) => post(storeProfilePath(storeId), profile)

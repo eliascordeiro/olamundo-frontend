@@ -6,6 +6,7 @@ import { useProductSearch, useStores } from '../catalog/queries'
 import { useCustomers } from '../customers/queries'
 import PaymentsSection from '../payments/PaymentsSection'
 import DeliverySection from '../deliveries/DeliverySection'
+import SalePrint from './SalePrint'
 import { useCancelOrder, useConfirmOrder, useOrder, useOrders, useSellers } from './queries'
 import './orders.css'
 
@@ -84,6 +85,7 @@ function OrderDetail({ userId, store, orderId }) {
         <button type="button" className="secondary-button" onClick={() => window.print()}>Imprimir venda</button>
       </div>
     </div>
+    <SalePrint userId={userId} store={store} order={order.data} />
     <ul className="flow-items">{items.map(item => <li key={item.productId} className="flow-line">
       <div className="flow-info"><strong>{item.productName}</strong><span>SKU: {item.sku} · {item.quantity} unidades</span>
       <span>Preço unitário: {money(item.unitPrice)}{Number(item.discount) > 0 && ` · Desconto: ${money(item.discount)}`} · Subtotal: {money(item.lineTotal)}</span>
