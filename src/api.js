@@ -162,8 +162,8 @@ export const deliverDelivery = (storeId, orderId, version) => post(`${orderDeliv
 export const assembleDelivery = (storeId, orderId, version) => post(`${orderDeliveryPath(storeId, orderId)}/assemble`, { version })
 
 const reportsBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
-export const getReport = (storeId, kind, from, to, { signal } = {}) =>
-  request(`${reportsBase(storeId)}/reports/${kind}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal })
+export const getReport = (storeId, kind, from, to, { salespersonId = '', signal } = {}) =>
+  request(`${reportsBase(storeId)}/reports/${kind}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${salespersonId ? `&salespersonId=${encodeURIComponent(salespersonId)}` : ''}`, { signal })
 export const getCashClosing = (storeId, date, { signal } = {}) =>
   request(`${reportsBase(storeId)}/reports/cash-closing?date=${encodeURIComponent(date)}`, { signal })
 export const getCommissionRates = (storeId, { signal } = {}) => request(`${reportsBase(storeId)}/commission-rates`, { signal })

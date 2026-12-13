@@ -363,7 +363,11 @@ export async function mockQueryApi(page, { user = null } = {}) {
         payablesPaid: none, payments: [], immediate: '0.00', cashBalance: '0.00' })
     }
     const reportRoute = path.match(/^\/api\/stores\/[^/]+\/reports\/([^/]+)$/)
-    if (reportRoute && method === 'GET') return respond(200, state.reports[reportRoute[1]] ?? [])
+    if (reportRoute && method === 'GET') {
+      const seller = url.searchParams.get('salespersonId')
+      const rows = state.reports[reportRoute[1]] ?? []
+      return respond(200, seller ? rows.filter(row => !row.salespersonId || row.salespersonId === seller) : rows)
+    }
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/commission-rates$/.test(path)) return respond(200, state.commissionRates)
     const rateRoute = path.match(/^\/api\/stores\/[^/]+\/commission-rates\/([^/]+)$/)
     if (rateRoute && method === 'POST') {

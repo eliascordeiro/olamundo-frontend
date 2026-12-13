@@ -12,3 +12,6 @@
 .report-table tfoot td { font-weight: 700; }
 .rate-input { width: 90px; min-height: 40px; padding: 0 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; text-align: right; }
 .report-table .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.report-detail th:nth-child(-n+5), .report-detail td:nth-child(-n+5) { text-align: left; white-space: normal; }
+.report-detail td:nth-child(5) { min-width: 220px; }
+.report-sub { display: block; color: var(--t-34463e); opacity: .7; }

@@ -5,11 +5,11 @@ import { sessionKey } from '../../queries'
 const currentUser = (client, userId) => Boolean(userId) && client.getQueryData(sessionKey)?.id === userId
 const ratesKey = (userId, storeId) => ['commission-rates', userId, storeId]
 
-export function useReport(userId, storeId, kind, from, to, enabled) {
+export function useReport(userId, storeId, kind, from, to, enabled, salespersonId = '') {
   const client = useQueryClient()
   return useQuery({
-    queryKey: ['report', userId, storeId, kind, from, to],
-    queryFn: ({ signal }) => getReport(storeId, kind, from, to, { signal }),
+    queryKey: ['report', userId, storeId, kind, from, to, salespersonId],
+    queryFn: ({ signal }) => getReport(storeId, kind, from, to, { salespersonId, signal }),
     enabled: () => enabled && Boolean(from) && Boolean(to) && currentUser(client, userId),
     staleTime: 0,
   })

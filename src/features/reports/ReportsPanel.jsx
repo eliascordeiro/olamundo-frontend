@@ -3,6 +3,7 @@ import { FlowField, FlowToolbar } from '../../components/flow'
 import QueryError from '../../components/QueryError'
 import { useToast } from '../../components/toastContext'
 import { fromCents, isoDate, money, serverCents } from '../payments/format'
+import { useSellers } from '../orders/queries'
 import { useCommissionRates, useReport, useSetCommissionRate } from './queries'
 import './reports.css'
 
@@ -12,15 +13,19 @@ const monthStart = () => `${zoneDay(new Date()).slice(0, 8)}01`
 const kinds = {
   'by-day': 'Vendas por dia',
   'by-salesperson': 'Vendas e comissão por vendedor',
+  'commission-detail': 'Comissão detalhada (item a item)',
+  'commission-by-group': 'Comissão resumida por grupo (com MK)',
   payments: 'Formas de pagamento',
   'by-store': 'Vendas por loja (todas as lojas)',
   rates: 'Taxas de comissão',
 }
 
+const percent = value => value == null ? '—' : `${String(value).replace('.', ',')}%`
+
 const sum = (rows, field) => rows.reduce((total, row) => total + serverCents(row[field]), 0n)
 
-function Table({ caption, head, rows, foot }) {
-  return <div className="report-table-wrap"><table className="report-table">
+function Table({ caption, head, rows, foot, className = '' }) {
+  return <div className="report-table-wrap"><table className={`report-table ${className}`}>
     <caption className="sr-only">{caption}</caption>
     <thead><tr>{head.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{rows}</tbody>
@@ -45,6 +50,32 @@ function SellerTable({ rows }) {
       <td>{money(row.itemsTotal)}</td><td>{money(row.freight)}</td><td>{money(row.total)}</td><td>{money(row.commission)}</td></tr>)}
     foot={['Total', rows.reduce((total, row) => total + row.orders, 0), fromCents(sum(rows, 'itemsTotal')), fromCents(sum(rows, 'freight')),
       fromCents(sum(rows, 'total')), fromCents(sum(rows, 'commission'))]} />
+}
+
+function CommissionDetailTable({ rows }) {
+  return <Table className="report-detail" caption="Comissão detalhada" head={['Venda', 'Data', 'Vendedor', 'Cliente', 'Produto', 'Qtde', 'Valor', 'Total', 'Taxa', 'Comissão', 'MK']}
+    rows={rows.map((row, index) => <tr key={`${row.orderId}-${row.sku}-${index}`}>
+      <td>#{row.orderNumber}</td><td>{isoDate(row.day)}</td><td>{row.salespersonName ?? 'Sem vendedor'}</td>
+      <td>{row.customerName ?? 'Consumidor final'}</td>
+      <td>{row.productName}<small className="report-sub"> · {row.sku}{row.groupName && ` · ${row.groupName}`}</small></td>
+      <td>{row.quantity}</td><td>{money(row.unitPrice)}</td><td>{money(row.lineTotal)}</td>
+      <td>{percent(row.commissionRate)}</td><td>{money(row.commissionAmount ?? '0.00')}</td><td>{percent(row.markup)}</td></tr>)}
+    foot={['Total', '', '', '', '', rows.reduce((total, row) => total + row.quantity, 0), '', fromCents(sum(rows, 'lineTotal')), '',
+      fromCents(rows.reduce((total, row) => total + serverCents(row.commissionAmount ?? '0.00'), 0n)), '']} />
+}
+
+function CommissionGroupTable({ rows }) {
+  const costed = rows.filter(row => row.markup != null)
+  const costedTotal = costed.reduce((total, row) => total + serverCents(row.itemsTotal), 0n)
+  const costTotal = costed.reduce((total, row) => total + serverCents(row.cost), 0n)
+  const totalMarkup = costTotal > 0n ? `${String(Number((costedTotal * 10000n) / costTotal - 10000n) / 100).replace('.', ',')}%` : '—'
+  return <Table caption="Comissão resumida por grupo" head={['Grupo', 'Itens', 'Qtde', 'Total vendido', 'Custo', 'MK', 'Comissão']}
+    rows={rows.map(row => <tr key={row.groupId ?? 'none'}><td>{row.groupName ?? 'Sem grupo'}</td><td>{row.lines}</td><td>{row.quantity}</td>
+      <td>{money(row.itemsTotal)}</td>
+      <td>{money(row.cost)}{row.linesWithoutCost > 0 && <span title="Há itens sem custo cadastrado; o custo e o MK ficam incompletos"> *</span>}</td>
+      <td>{percent(row.markup)}</td><td>{money(row.commission)}</td></tr>)}
+    foot={['Total', rows.reduce((total, row) => total + row.lines, 0), rows.reduce((total, row) => total + row.quantity, 0),
+      fromCents(sum(rows, 'itemsTotal')), fromCents(sum(rows, 'cost')), totalMarkup, fromCents(sum(rows, 'commission'))]} />
 }
 
 function StoreTable({ rows }) {
@@ -110,10 +141,13 @@ function RatesPanel({ userId, store }) {
 export default function ReportsPanel({ userId, store }) {
   const canRead = store.role === 'OWNER' || store.role === 'MANAGER'
   const [kind, setKind] = useState('by-day')
+  const [salespersonId, setSalespersonId] = useState('')
   const [from, setFrom] = useState(monthStart)
   const [to, setTo] = useState(() => zoneDay(new Date()))
   const isReport = kind !== 'rates'
-  const report = useReport(userId, store.id, kind, from, to, canRead && isReport)
+  const bySeller = kind === 'commission-detail' || kind === 'commission-by-group'
+  const sellers = useSellers(userId, store.id, canRead && bySeller)
+  const report = useReport(userId, store.id, kind, from, to, canRead && isReport, bySeller ? salespersonId : '')
   const available = Object.entries(kinds).filter(([key]) => key !== 'by-store' || store.role === 'OWNER')
 
   if (!canRead) {
@@ -123,7 +157,8 @@ export default function ReportsPanel({ userId, store }) {
     </section>
   }
 
-  const tables = { 'by-day': DayTable, 'by-salesperson': SellerTable, 'by-store': StoreTable, payments: PaymentTable }
+  const tables = { 'by-day': DayTable, 'by-salesperson': SellerTable, 'by-store': StoreTable, payments: PaymentTable,
+    'commission-detail': CommissionDetailTable, 'commission-by-group': CommissionGroupTable }
   const Report = tables[kind]
   return <section className="reports-panel" aria-label={`Relatórios de ${store.name}`}>
     <div className="catalog-heading">
@@ -134,6 +169,9 @@ export default function ReportsPanel({ userId, store }) {
       <FlowField label="Relatório"><select value={kind} onChange={event => setKind(event.target.value)}>
         {available.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></FlowField>
       {isReport && <>
+        {bySeller && <FlowField label="Vendedor"><select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
+          <option value="">Todos os vendedores</option>
+          {(sellers.data ?? []).map(seller => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></FlowField>}
         <FlowField label="De"><input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} /></FlowField>
         <FlowField label="Até"><input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></FlowField>
       </>}
