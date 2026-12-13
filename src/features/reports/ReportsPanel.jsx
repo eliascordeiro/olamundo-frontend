@@ -13,8 +13,8 @@ const monthStart = () => `${zoneDay(new Date()).slice(0, 8)}01`
 const kinds = {
   'by-day': 'Vendas por dia',
   'by-salesperson': 'Vendas e comissão por vendedor',
-  'commission-detail': 'Comissão detalhada (item a item)',
-  'commission-by-group': 'Comissão resumida por grupo (com MK)',
+  'commission-detail': 'Comissão detalhada',
+  'commission-by-group': 'Comissão por grupo (MK)',
   payments: 'Formas de pagamento',
   'by-store': 'Vendas por loja (todas as lojas)',
   rates: 'Taxas de comissão',
@@ -59,7 +59,8 @@ function CommissionDetailTable({ rows }) {
       <td>{row.customerName ?? 'Consumidor final'}</td>
       <td>{row.productName}<small className="report-sub"> · {row.sku}{row.groupName && ` · ${row.groupName}`}</small></td>
       <td>{row.quantity}</td><td>{money(row.unitPrice)}</td><td>{money(row.lineTotal)}</td>
-      <td>{percent(row.commissionRate)}</td><td>{money(row.commissionAmount ?? '0.00')}</td><td>{percent(row.markup)}</td></tr>)}
+      <td>{percent(row.commissionRate)}</td><td>{money(row.commissionAmount ?? '0.00')}</td>
+      <td title={row.markup == null ? 'Sem custo cadastrado para calcular o MK' : undefined}>{percent(row.markup)}</td></tr>)}
     foot={['Total', '', '', '', '', rows.reduce((total, row) => total + row.quantity, 0), '', fromCents(sum(rows, 'lineTotal')), '',
       fromCents(rows.reduce((total, row) => total + serverCents(row.commissionAmount ?? '0.00'), 0n)), '']} />
 }
