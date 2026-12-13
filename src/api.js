@@ -228,3 +228,17 @@ export const createPlatformOwner = (owner) => post('/api/platform/owners', owner
 export const invitePlatformOwner = (id, email) =>
   post(`/api/platform/owners/${encodeURIComponent(id)}/invite`, { email })
 export const acceptOwnerInvite = (invite) => post('/api/platform/invites/accept', invite)
+
+const dailyExpensesPath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/daily-expenses`
+export const getDailyExpenses = (storeId, { date, signal } = {}) =>
+  request(`${dailyExpensesPath(storeId)}?date=${encodeURIComponent(date)}`, { signal })
+export const createDailyExpense = (storeId, expense) => post(dailyExpensesPath(storeId), expense)
+export const cancelDailyExpense = (storeId, id, change) => post(`${dailyExpensesPath(storeId)}/${encodeURIComponent(id)}/cancel`, change)
+
+const customerReceiptsPath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/customer-receipts`
+export const getCustomerReceipts = (storeId, { status = '', q = '', page = 0, size = 20, signal } = {}) =>
+  request(`${customerReceiptsPath(storeId)}?page=${page}&size=${size}${status ? `&status=${encodeURIComponent(status)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { signal })
+export const getCustomerReceipt = (storeId, id, { signal } = {}) =>
+  request(`${customerReceiptsPath(storeId)}/${encodeURIComponent(id)}`, { signal })
+export const createCustomerReceipt = (storeId, receipt) => post(customerReceiptsPath(storeId), receipt)
+export const cancelCustomerReceipt = (storeId, id, change) => post(`${customerReceiptsPath(storeId)}/${encodeURIComponent(id)}/cancel`, change)

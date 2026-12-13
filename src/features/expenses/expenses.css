@@ -1,0 +1,6 @@
+.expense-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
+.expense-total { margin: 14px 0; padding: 14px 16px; border: 2px solid var(--g-25614d); border-radius: 12px; background: var(--g-f1f7f2); font-size: 18px; }
+.expense-total strong { font-size: 24px; }
+.expense-cancelled .expense-description, .expense-cancelled .expense-amount { text-decoration: line-through; opacity: .7; }
+.expense-cancelled .flow-badge { text-decoration: none; margin-left: 8px; }
+@media (max-width: 650px) { .expense-fields { grid-template-columns: 1fr; } }

@@ -44,6 +44,8 @@ export async function mockQueryApi(page, { user = null } = {}) {
     orderPayments: {},
     receivables: [],
     payables: [],
+    dailyExpenses: [],
+    customerReceipts: [],
     goodsReceipts: [],
     purchaseOrders: [],
     cashClosings: {},
@@ -223,6 +225,55 @@ export async function mockQueryApi(page, { user = null } = {}) {
       if (!found) return respond(404, { message: 'Entrada nao encontrada.' })
       if (cancel) Object.assign(found, { status: 'CANCELLED', cancelReason: body.reason, version: found.version + 1 })
       return respond(200, found)
+    }
+    const expensesRoute = path.match(/^\/api\/stores\/[^/]+\/daily-expenses(?:\/([^/]+)\/cancel)?$/)
+    if (expensesRoute) {
+      if (method === 'GET') {
+        const date = url.searchParams.get('date')
+        const items = state.dailyExpenses.filter(item => item.expenseDate === date)
+        const total = items.filter(item => item.status === 'ACTIVE').reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0)
+        return respond(200, { date, total: (total / 100).toFixed(2), items })
+      }
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      if (!expensesRoute[1]) {
+        const created = { id: crypto.randomUUID(), storeId: 'north', expenseDate: body.expenseDate, description: body.description,
+          amount: body.amount, status: 'ACTIVE', version: 0 }
+        state.dailyExpenses.push(created)
+        return respond(200, created)
+      }
+      const item = state.dailyExpenses.find(candidate => candidate.id === expensesRoute[1])
+      if (!item) return respond(404, { message: 'Despesa nao encontrada.' })
+      Object.assign(item, { status: 'CANCELLED', version: item.version + 1 })
+      return respond(200, item)
+    }
+    const customerReceiptsRoute = path.match(/^\/api\/stores\/[^/]+\/customer-receipts(?:\/([^/]+)(\/cancel)?)?$/)
+    if (customerReceiptsRoute) {
+      const [, receiptId, cancel] = customerReceiptsRoute
+      if (method === 'GET') {
+        if (receiptId) return respond(200, state.customerReceipts.find(item => item.id === receiptId))
+        const term = (url.searchParams.get('q') ?? '').toLowerCase()
+        const status = url.searchParams.get('status')
+        return respond(200, slice(state.customerReceipts.filter(item => (!status || item.status === status)
+          && (!term || item.customerName.toLowerCase().includes(term)))))
+      }
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      if (!receiptId) {
+        const customer = state.customers.find(item => item.id === body.customerId)
+        const created = { id: crypto.randomUUID(), storeId: 'north', number: state.customerReceipts.length + 1,
+          customerId: body.customerId, customerName: customer?.name ?? 'Cliente', customerDocument: null,
+          issueDate: body.issueDate, amount: body.amount, descriptionLines: body.descriptionLines,
+          deliveryType: body.deliveryType, paymentMethod: body.paymentMethod, status: 'ISSUED', version: 0,
+          items: body.items.map((item, index) => ({ line: index + 1, productCode: item.productCode ?? null,
+            description: item.description, quantity: item.quantity })) }
+        state.customerReceipts.push(created)
+        return respond(200, created)
+      }
+      const item = state.customerReceipts.find(candidate => candidate.id === receiptId)
+      if (!item || !cancel) return respond(404, { message: 'Recibo nao encontrado.' })
+      Object.assign(item, { status: 'CANCELLED', version: item.version + 1 })
+      return respond(200, item)
     }
     const payablesRoute = path.match(/^\/api\/stores\/[^/]+\/payables(?:\/([^/]+)\/(pay|cancel))?$/)
     if (payablesRoute) {

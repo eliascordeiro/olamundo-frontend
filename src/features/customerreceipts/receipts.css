@@ -1,0 +1,16 @@
+.receipt-lines { display: grid; gap: 8px; }
+.receipt-items { display: grid; gap: 8px; margin-top: 8px; }
+.receipt-item-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 90px auto; gap: 8px; align-items: end; }
+.receipt-sheet { border: 2px solid var(--g-25614d); border-radius: 12px; padding: 20px; background: var(--g-fff, #fff); }
+.receipt-sheet header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.receipt-sheet table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.receipt-sheet th, .receipt-sheet td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #ccc; }
+.receipt-signature { margin-top: 48px; border-top: 1px solid #000; width: 60%; padding-top: 4px; }
+.receipt-cancelled-mark { color: #b00020; font-weight: 700; font-size: 22px; letter-spacing: 2px; }
+.receipt-sheet-actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+@media (max-width: 650px) { .receipt-item-row { grid-template-columns: 1fr; } }
+@media print {
+  body * { visibility: hidden; }
+  .receipt-sheet, .receipt-sheet * { visibility: visible; }
+  .receipt-sheet { position: absolute; left: 0; top: 0; width: 100%; border: 0; color: #000; background: #fff; }
+}
