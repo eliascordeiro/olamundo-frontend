@@ -234,7 +234,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
   }
 
   return <section className="orders-panel" aria-label={`Vendas de ${store.name}`}>
-    <h3>Vendas — {store.name}</h3>
+    <h3 className="visually-hidden">Vendas — {store.name}</h3>
     <p className="flow-hint">Cliente e vendedor são opcionais (consumidor final). O rascunho guarda os preços atuais do catálogo,
       mas não reserva estoque; pagamentos são registrados na venda e a nota fiscal é emitida fora deste módulo. Confira os valores antes de confirmar.</p>
     <form className="flow-form" onSubmit={save} aria-label="Criar venda">

@@ -7,6 +7,7 @@ import './themes.css'
 import { applyTheme, readTheme } from './theme'
 import App from './App.jsx'
 import { ToastProvider } from './components/Toast'
+import './ui.css'
 
 applyTheme(readTheme())
 
