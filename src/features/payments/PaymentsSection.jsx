@@ -42,9 +42,13 @@ function RateFields({ userId, store, method, row, number, change }) {
 function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
   const mutation = useReplacePayments(userId, store.id, orderId)
   const totalCents = serverCents(total)
-  // Sem pagamentos salvos, o primeiro ja vem com o valor cheio da venda.
-  const [rows, setRows] = useState(() => saved.length > 0 ? saved.map(fromServer)
-    : totalCents > 0n ? [{ ...emptyRow, amount: amountText(totalCents), auto: true }] : [])
+  // Sem pagamentos salvos, o primeiro ja vem com o valor cheio da venda e com a forma padrao da empresa (se houver).
+  const [rows, setRows] = useState(() => {
+    if (saved.length > 0) return saved.map(fromServer)
+    if (totalCents <= 0n) return []
+    const preferred = methods.find(method => method.active && method.defaultMethod)
+    return [{ ...emptyRow, methodId: preferred?.id ?? '', amount: amountText(totalCents), auto: true }]
+  })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const methodOf = id => methods.find(method => method.id === id)

@@ -99,6 +99,12 @@ export async function mockQueryApi(page, { user = null } = {}) {
       state.paymentMethods.push(created)
       return respond(201, created)
     }
+    const defaultRoute = path.match(/^\/api\/stores\/[^/]+\/payment-methods\/([^/]+)\/default$/)
+    if (defaultRoute && method === 'POST') {
+      const value = request.postDataJSON().value
+      state.paymentMethods = state.paymentMethods.map(item => ({ ...item, defaultMethod: item.id === defaultRoute[1] ? value : (value ? false : item.defaultMethod) }))
+      return respond(200, state.paymentMethods)
+    }
     const methodRoute = path.match(/^\/api\/stores\/[^/]+\/payment-methods\/([^/]+)(\/rates)?$/)
     if (methodRoute) {
       const found = state.paymentMethods.find(candidate => candidate.id === methodRoute[1])

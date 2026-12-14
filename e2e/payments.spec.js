@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { marina, mockQueryApi } from './query-api'
 
-async function setup(page, role = 'MANAGER') {
+async function setup(page, role = 'MANAGER', defaultId = null) {
   const api = await mockQueryApi(page, { user: marina })
   api.stores = [{ id: 'north', name: 'Loja Norte', role }]
   api.products = { north: [{ id: 'two', name: 'Outro Norte', sku: 'P2', price: '100.00' }] }
@@ -12,7 +12,7 @@ async function setup(page, role = 'MANAGER') {
     { id: 'm-carne', name: 'CARNE MURIMEL', kind: 'RECEIVABLE', maxInstallments: 12, active: true },
     { id: 'm-fin', name: 'CARNE LOSANGO', kind: 'FINANCER', maxInstallments: 12, active: true },
     { id: 'm-old', name: 'FORMA ANTIGA', kind: 'CARD', maxInstallments: 1, active: false },
-  ]
+  ].map(method => ({ ...method, defaultMethod: method.id === defaultId }))
   await page.goto('/')
   await page.getByLabel('Loja ativa').selectOption('north')
   return api
@@ -148,4 +148,21 @@ test('pagamentos: valor cheio no primeiro, resto no seguinte, botão de restante
   await expect(dialog.getByText('Alterações não salvas')).toHaveCount(0)
   const write = api.calls.find(call => call.method === 'POST' && call.path.endsWith('/payments'))
   expect(write.body.payments.map(item => item.amount)).toEqual(['45.50', '54.50'])
+})
+
+test('primeira linha de pagamento usa a forma padrão da empresa; sem padrão começa sem forma', async ({ page }) => {
+  await setup(page, 'MANAGER', 'm-pix')
+  await draftOrder(page)
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('combobox', { name: 'Forma de pagamento 1' })).toHaveValue('m-pix')
+  await expect(dialog.getByLabel('Valor 1 (R$)')).toHaveValue('100,00')
+  await expect(dialog.getByText('Fecha com o total.')).toBeVisible()
+})
+
+test('sem forma padrão a primeira linha começa sem forma escolhida', async ({ page }) => {
+  await setup(page)
+  await draftOrder(page)
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('combobox', { name: 'Forma de pagamento 1' })).toHaveValue('')
+  await expect(dialog.getByText('Falta R$ 100,00.')).toBeVisible()
 })

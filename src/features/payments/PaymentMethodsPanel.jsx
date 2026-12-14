@@ -7,7 +7,7 @@ import { useToast } from '../../components/toastContext'
 import { FlowField, FlowFooter, FlowToolbar, StatusBadge } from '../../components/flow'
 import { describePlan, factorUnits, installmentPlan } from './financing'
 import { kindNames, plainDecimal, toCents } from './format'
-import { useCreatePaymentMethod, useFinancingRates, usePaymentMethods, useSaveFinancingRates, useUpdatePaymentMethod } from './queries'
+import { useCreatePaymentMethod, useFinancingRates, usePaymentMethods, useSaveFinancingRates, useSetDefaultPaymentMethod, useUpdatePaymentMethod } from './queries'
 import './payments.css'
 import '../customers/customers.css'
 
@@ -168,6 +168,8 @@ function RatesEditor({ userId, store, method, canWrite, onSaved }) {
 export default function PaymentMethodsPanel({ userId, store }) {
   const canWrite = store.role === 'OWNER' || store.role === 'MANAGER'
   const methods = usePaymentMethods(userId, store.id)
+  const setDefault = useSetDefaultPaymentMethod(userId, store.id)
+  const [defaultError, setDefaultError] = useState('')
   const [editing, setEditing] = useState(null)
   const [ratesFor, setRatesFor] = useState(null)
   const notify = useToast()
@@ -177,15 +179,23 @@ export default function PaymentMethodsPanel({ userId, store }) {
       <p>Cadastro único da empresa. Cartão, financeira e carnê podem ter tabela de taxas para calcular a parcela do cliente.</p></div>
       <span className="team-icon"><Icon name="orders" size={28} /></span></div>
     {canWrite && <FlowToolbar><button type="button" className="primary-button" onClick={() => setEditing({})}>+ Nova forma</button></FlowToolbar>}
+    <p className="catalog-hint">A forma <strong>padrão</strong> vem escolhida na primeira linha de pagamento da venda. Sem padrão, a linha começa sem forma escolhida.</p>
+    {defaultError && <div className="alert alert-error" role="alert">{defaultError}</div>}
     {methods.isPending ? <p role="status">Carregando formas de pagamento...</p>
       : methods.isError ? <QueryError query={methods} label="Não foi possível carregar as formas de pagamento" />
         : methods.data.length === 0 ? <p className="flow-empty">Nenhuma forma de pagamento cadastrada.</p>
           : <ul className="flow-cards" aria-label="Formas de pagamento">{methods.data.map(method => <li key={method.id} className="flow-card">
             <span className="flow-number">{method.kind === 'IMMEDIATE' ? 'À vista' : `${method.maxInstallments}x`}</span>
-            <div className="flow-info"><strong>{method.name}{!method.active && <StatusBadge negative>Inativa</StatusBadge>}</strong>
+            <div className="flow-info"><strong>{method.name}{method.defaultMethod && <StatusBadge>Padrão</StatusBadge>}{!method.active && <StatusBadge negative>Inativa</StatusBadge>}</strong>
               <span>{kindNames[method.kind]} · até {method.maxInstallments}x{method.active ? '' : ' · Inativa'}</span></div>
             <div className="flow-actions">
               <button type="button" className="secondary-button" aria-label={`Taxas de ${method.name}`} onClick={() => setRatesFor(method)}>Taxas</button>
+              {canWrite && method.active && <button type="button" className="secondary-button" disabled={setDefault.isPending}
+                aria-label={`${method.defaultMethod ? 'Remover padrão de' : 'Definir como padrão'} ${method.name}`}
+                onClick={async () => {
+                  setDefaultError('')
+                  try { await setDefault.mutateAsync({ id: method.id, value: !method.defaultMethod }) } catch (err) { setDefaultError(err.message) }
+                }}>{method.defaultMethod ? 'Remover padrão' : 'Definir como padrão'}</button>}
               {canWrite && <button type="button" className="secondary-button" aria-label={`Editar ${method.name}`} onClick={() => setEditing(method)}>Editar</button>}
             </div></li>)}</ul>}
     {editing && <Modal title={editing.id ? 'Editar forma de pagamento' : 'Nova forma de pagamento'} onClose={() => setEditing(null)}>

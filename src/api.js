@@ -108,6 +108,8 @@ export const cancelOrder = (storeId, orderId, cancellation) =>
 const paymentsBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
 export const getPaymentMethods = (storeId, { signal } = {}) => request(`${paymentsBase(storeId)}/payment-methods`, { signal })
 export const createPaymentMethod = (storeId, method) => post(`${paymentsBase(storeId)}/payment-methods`, method)
+export const setDefaultPaymentMethod = (storeId, id, value) =>
+  post(`${paymentsBase(storeId)}/payment-methods/${encodeURIComponent(id)}/default`, { value })
 export const updatePaymentMethod = (storeId, id, method) => post(`${paymentsBase(storeId)}/payment-methods/${encodeURIComponent(id)}`, method)
 export const getFinancingRates = (storeId, methodId, { signal } = {}) =>
   request(`${paymentsBase(storeId)}/payment-methods/${encodeURIComponent(methodId)}/rates`, { signal })

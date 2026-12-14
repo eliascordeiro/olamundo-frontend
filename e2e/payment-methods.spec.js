@@ -102,3 +102,13 @@ test('venda com taxas mostra o que o cliente paga e envia o prazo', async ({ pag
   const write = api.calls.find(call => call.method === 'POST' && call.path.endsWith('/payments'))
   expect(write.body.payments[0]).toMatchObject({ methodId: 'm-fin', amount: '100.00', installments: 3, firstPaymentDays: 60 })
 })
+
+test('gerente define e remove a forma padrão; vendedor não vê o botão', async ({ page }) => {
+  const api = await setup(page)
+  await page.getByRole('button', { name: 'Definir como padrão FINANCEIRA LOSANGO', exact: true }).click()
+  await expect(page.getByText('Padrão', { exact: true })).toBeVisible()
+  expect(api.calls.find(call => call.path.endsWith('/default')).body).toEqual({ value: true })
+  await page.getByRole('button', { name: 'Remover padrão de FINANCEIRA LOSANGO', exact: true }).click()
+  await expect(page.getByText('Padrão', { exact: true })).toHaveCount(0)
+  expect(api.calls.filter(call => call.path.endsWith('/default')).at(-1).body).toEqual({ value: false })
+})

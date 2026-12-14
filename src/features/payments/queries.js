@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createPaymentMethod, getFinancingRates, getOrderPayments, getPaymentMethods, getReceivables, payReceivable, replaceOrderPayments,
-  saveFinancingRates, updatePaymentMethod } from '../../api'
+  saveFinancingRates, setDefaultPaymentMethod, updatePaymentMethod } from '../../api'
 import { sessionKey } from '../../queries'
 import useIdempotentOperation from '../../useIdempotentOperation'
 
@@ -91,5 +91,13 @@ export function useUpdatePaymentMethod(userId, storeId) {
   return useMutation({
     mutationFn: ({ id, ...method }) => updatePaymentMethod(storeId, id, method),
     onSuccess: () => client.invalidateQueries({ queryKey: methodsKey(userId, storeId) }),
+  })
+}
+
+export function useSetDefaultPaymentMethod(userId, storeId) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, value }) => setDefaultPaymentMethod(storeId, id, value),
+    onSuccess: methods => client.setQueryData(methodsKey(userId, storeId), methods),
   })
 }
