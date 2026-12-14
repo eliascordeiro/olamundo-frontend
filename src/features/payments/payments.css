@@ -20,3 +20,6 @@
 .payments-meter.ok span { background: var(--g-25614d, #25614d); }
 .payments-meter.over span { background: #b00020; }
 .payments-dirty { align-self: center; padding: 4px 10px; border-radius: 99px; background: #fff4d6; color: #7a5200; font-size: 12px; font-weight: 600; }
+.payment-row.invalid { padding: 10px; border: 1px solid rgba(176, 0, 32, .45); border-radius: 10px; background: rgba(176, 0, 32, .08); }
+.payment-row [aria-invalid="true"] { border-color: #b00020; outline: 2px solid rgba(176, 0, 32, .18); }
+.payment-issue { grid-column: 1 / -1; margin: 0; color: #d6334c; font-size: 13px; font-weight: 600; }

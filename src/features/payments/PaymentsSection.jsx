@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import QueryError from '../../components/QueryError'
 import { describePlan, installmentPlan } from './financing'
 import { fromCents, isoDate, kindNames, money, plainDecimal, serverCents, toCents } from './format'
@@ -51,11 +51,31 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
   })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [showIssues, setShowIssues] = useState(false)
+  const formRef = useRef(null)
   const methodOf = id => methods.find(method => method.id === id)
-  // Linha sugerida (auto) sem forma escolhida ainda nao conta como paga nem e salva.
+  // Linha sugerida (auto) sem forma escolhida nao e salva; linha sem forma nunca conta como paga.
   const isDraftSuggestion = row => row.auto && !row.methodId
-  const paid = sumOf(rows.filter(row => !isDraftSuggestion(row)))
-  const lastCounted = rows.reduce((found, row, position) => isDraftSuggestion(row) ? found : position, -1)
+  const paid = sumOf(rows.filter(row => row.methodId))
+  const lastCounted = rows.reduce((found, row, position) => row.methodId ? position : found, -1)
+
+  // O que falta para a linha poder ser salva; vazio quando esta completa.
+  function issueOf(row) {
+    const method = methodOf(row.methodId)
+    if (!method) return 'Escolha a forma de pagamento.'
+    const cents = toCents(row.amount)
+    if (cents === null || cents === 0n) return 'Informe um valor maior que zero, com até duas casas decimais.'
+    const installments = Number(row.installments)
+    if (!Number.isInteger(installments) || installments < 1 || installments > method.maxInstallments) return `Parcelas de 1 a ${method.maxInstallments}.`
+    if (method.kind === 'RECEIVABLE' && !row.firstDueDate) return 'Informe o primeiro vencimento.'
+    return ''
+  }
+
+  // Marca os problemas nas linhas e leva o foco ao primeiro campo invalido.
+  function reveal(index, mode) {
+    setShowIssues(mode)
+    requestAnimationFrame(() => formRef.current?.querySelector(`[data-row="${index}"] [aria-invalid="true"]`)?.focus())
+  }
   const remaining = totalCents - paid
   const dirty = snapshot(rows.filter(row => row.methodId)) !== snapshot(saved.map(fromServer))
   const percent = totalCents > 0n ? Number(paid > totalCents ? 100n : paid * 100n / totalCents) : 0
@@ -85,6 +105,19 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
 
   function addRow() {
     setNotice('')
+    setError('')
+    const incomplete = rows.findIndex(row => issueOf(row))
+    if (incomplete >= 0) {
+      setError(`Complete o pagamento ${incomplete + 1} antes de adicionar outro.`)
+      reveal(incomplete, 'add')
+      return
+    }
+    if (remaining <= 0n) {
+      setError(remaining === 0n ? 'O total da venda já está coberto. Ajuste um valor se precisar dividir em mais formas.'
+        : 'Os pagamentos já excedem o total. Ajuste os valores antes de adicionar outro.')
+      return
+    }
+    setShowIssues(false)
     setRows(previous => [...previous.map(row => ({ ...row, auto: false })), { ...emptyRow, amount: amountText(totalCents - sumOf(previous)), auto: true }])
   }
 
@@ -111,16 +144,14 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
     const payments = []
     for (const [index, row] of rows.entries()) {
       if (isDraftSuggestion(row)) continue
+      const problem = issueOf(row)
+      if (problem) {
+        setError(`Pagamento ${index + 1}: ${problem[0].toLowerCase()}${problem.slice(1)}`)
+        reveal(index, 'save')
+        return
+      }
       const method = methodOf(row.methodId)
       const cents = toCents(row.amount)
-      if (!method || cents === null || cents === 0n) {
-        setError(`Pagamento ${index + 1}: escolha a forma e informe um valor maior que zero, com até duas casas decimais.`)
-        return
-      }
-      if (method.kind === 'RECEIVABLE' && !row.firstDueDate) {
-        setError(`Pagamento ${index + 1}: informe o primeiro vencimento.`)
-        return
-      }
       payments.push({
         methodId: method.id, amount: plainDecimal(cents),
         installments: Number(row.installments) || 1,
@@ -141,7 +172,7 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
     } catch (err) { setError(err.message) }
   }
 
-  return <form className="payments-editor" onSubmit={submit} aria-label="Pagamentos da venda">
+  return <form className="payments-editor" onSubmit={submit} aria-label="Pagamentos da venda" ref={formRef}>
     <h4>Pagamentos</h4>
     <fieldset disabled={mutation.isPending}>
       {rows.length === 0 && <p className="catalog-hint">Nenhum pagamento registrado. Sem pagamentos a venda pode ser confirmado, mas
@@ -149,25 +180,30 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
       {rows.map((row, index) => {
         const method = methodOf(row.methodId)
         const number = index + 1
-        return <div key={index} className="payment-row">
+        const issue = showIssues === 'add' || (showIssues && !isDraftSuggestion(row)) ? issueOf(row) : ''
+        const noMethod = issue === 'Escolha a forma de pagamento.'
+        const badAmount = issue.startsWith('Informe um valor')
+        return <div key={index} className={`payment-row${issue ? ' invalid' : ''}`} data-row={index}>
           <label>Forma de pagamento {number}
-            <select value={row.methodId} onChange={event => change(index, { methodId: event.target.value, installments: '1', firstPaymentDays: '' })}>
+            <select value={row.methodId} aria-invalid={noMethod || undefined}
+              onChange={event => change(index, { methodId: event.target.value, installments: '1', firstPaymentDays: '' })}>
               <option value="">Escolha</option>
               {methods.filter(item => item.active || item.id === row.methodId).map(item =>
                 <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label>
           <div className="payment-amount">
-            <label>Valor {number} (R$)<input inputMode="decimal" maxLength={13} value={row.amount}
+            <label>Valor {number} (R$)<input inputMode="decimal" maxLength={13} value={row.amount} aria-invalid={badAmount || undefined}
               onChange={event => change(index, { amount: event.target.value, auto: false })} onBlur={event => commit(index, event.relatedTarget)} /></label>
             {index === lastCounted && remaining !== 0n && (toCents(row.amount) ?? 0n) + remaining > 0n && <button type="button" className="inline-button"
               aria-label={`Preencher o restante no pagamento ${number}`} onClick={() => fillRemaining(index)}>
               {remaining > 0n ? `+ ${fromCents(remaining)} (restante)` : `Ajustar para ${amountText((toCents(row.amount) ?? 0n) + remaining)}`}</button>}
           </div>
           {method && method.maxInstallments > 1 && <label>Parcelas {number}
-            <input type="number" min={1} max={method.maxInstallments} value={row.installments}
+            <input type="number" min={1} max={method.maxInstallments} value={row.installments} aria-invalid={issue.startsWith('Parcelas') || undefined}
               onChange={event => change(index, { installments: event.target.value })} /></label>}
           {method?.kind === 'RECEIVABLE' && <label>Primeiro vencimento {number}
-            <input type="date" value={row.firstDueDate} onChange={event => change(index, { firstDueDate: event.target.value })} /></label>}
+            <input type="date" value={row.firstDueDate} aria-invalid={issue === 'Informe o primeiro vencimento.' || undefined}
+              onChange={event => change(index, { firstDueDate: event.target.value })} /></label>}
           {method && method.kind !== 'IMMEDIATE' && <RateFields userId={userId} store={store} method={method} row={row} number={number}
             change={patch => change(index, patch)} />}
           {method?.kind === 'FINANCER' && <>
@@ -179,6 +215,7 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
           {method && <span className="catalog-hint">{kindNames[method.kind]}{method.kind === 'RECEIVABLE' && ' · gera contas a receber ao confirmar'}</span>}
           <button type="button" className="secondary-button" aria-label={`Remover pagamento ${number}`}
             onClick={() => removeRow(index)}>Remover</button>
+          {issue && <p className="payment-issue">{issue}</p>}
         </div>
       })}
       <div className="order-actions">
