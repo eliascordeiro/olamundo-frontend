@@ -13,3 +13,10 @@
 .receivable.overdue .receivable-main span:last-child { color: var(--t-9b3535); font-weight: 600; }
 .receivable-pay { flex-basis: 100%; }
 .receivable-pay input { display: block; margin-top: 6px; padding: 10px; border: 1px solid var(--b-dce3dd); border-radius: 8px; font: inherit; max-width: 220px; }
+.payment-amount { display: grid; gap: 4px; }
+.payment-amount .inline-button { justify-self: start; padding: 0; border: 0; background: none; color: var(--g-25614d); font: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.payments-meter { height: 8px; margin-top: 12px; border-radius: 99px; background: var(--g-f1f7f2, #eef3f0); overflow: hidden; }
+.payments-meter span { display: block; height: 100%; border-radius: 99px; background: #b7791f; transition: width .2s; }
+.payments-meter.ok span { background: var(--g-25614d, #25614d); }
+.payments-meter.over span { background: #b00020; }
+.payments-dirty { align-self: center; padding: 4px 10px; border-radius: 99px; background: #fff4d6; color: #7a5200; font-size: 12px; font-weight: 600; }

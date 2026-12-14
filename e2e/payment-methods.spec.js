@@ -88,7 +88,6 @@ test('venda com taxas mostra o que o cliente paga e envia o prazo', async ({ pag
   await page.getByRole('combobox', { name: 'Cliente', exact: true }).selectOption('c-1')
   await page.getByRole('button', { name: 'Salvar rascunho da venda', exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Adicionar pagamento', exact: true }).click()
   await dialog.getByRole('combobox', { name: 'Forma de pagamento 1' }).selectOption('m-fin')
   await dialog.getByLabel('Valor 1 (R$)').fill('100,00')
   await dialog.getByLabel('Parcelas 1').fill('3')

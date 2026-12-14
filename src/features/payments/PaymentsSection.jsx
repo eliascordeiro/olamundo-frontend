@@ -5,11 +5,16 @@ import { fromCents, isoDate, kindNames, money, plainDecimal, serverCents, toCent
 import { useFinancingRates, useOrderPayments, usePaymentMethods, useReplacePayments } from './queries'
 import './payments.css'
 
-const emptyRow = { methodId: '', amount: '', installments: '1', firstDueDate: '', proposal: '', authorizationCode: '', firstPaymentDays: '' }
+const emptyRow = { methodId: '', amount: '', installments: '1', firstDueDate: '', proposal: '', authorizationCode: '', firstPaymentDays: '', auto: false }
+const amountText = cents => cents > 0n ? plainDecimal(cents).replace('.', ',') : ''
+const sumOf = list => list.reduce((sum, row) => sum + (toCents(row.amount) ?? 0n), 0n)
+// Linhas "auto" guardam o saldo: so a ultima pode ser auto e acompanha o que falta ate o usuario digitar nela.
+const snapshot = list => JSON.stringify(list.map(row => [row.methodId, String(toCents(row.amount) ?? ''), row.installments,
+  row.firstDueDate, row.firstPaymentDays, row.proposal, row.authorizationCode]))
 const fromServer = payment => ({
   methodId: payment.methodId, amount: String(payment.amount).replace('.', ','), installments: String(payment.installments),
   firstDueDate: payment.firstDueDate ?? '', proposal: payment.proposal ?? '', authorizationCode: payment.authorizationCode ?? '',
-  firstPaymentDays: payment.firstPaymentDays == null ? '' : String(payment.firstPaymentDays),
+  firstPaymentDays: payment.firstPaymentDays == null ? '' : String(payment.firstPaymentDays), auto: false,
 })
 
 // So aparece para formas com tabela de taxas: escolhe o prazo e mostra o que o cliente paga.
@@ -36,12 +41,59 @@ function RateFields({ userId, store, method, row, number, change }) {
 
 function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
   const mutation = useReplacePayments(userId, store.id, orderId)
-  const [rows, setRows] = useState(saved.map(fromServer))
+  const totalCents = serverCents(total)
+  // Sem pagamentos salvos, o primeiro ja vem com o valor cheio da venda.
+  const [rows, setRows] = useState(() => saved.length > 0 ? saved.map(fromServer)
+    : totalCents > 0n ? [{ ...emptyRow, amount: amountText(totalCents), auto: true }] : [])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const methodOf = id => methods.find(method => method.id === id)
-  const paid = rows.reduce((sum, row) => sum + (toCents(row.amount) ?? 0n), 0n)
-  const remaining = serverCents(total) - paid
+  // Linha sugerida (auto) sem forma escolhida ainda nao conta como paga nem e salva.
+  const isDraftSuggestion = row => row.auto && !row.methodId
+  const paid = sumOf(rows.filter(row => !isDraftSuggestion(row)))
+  const lastCounted = rows.reduce((found, row, position) => isDraftSuggestion(row) ? found : position, -1)
+  const remaining = totalCents - paid
+  const dirty = snapshot(rows.filter(row => row.methodId)) !== snapshot(saved.map(fromServer))
+  const percent = totalCents > 0n ? Number(paid > totalCents ? 100n : paid * 100n / totalCents) : 0
+
+  const rebalance = list => {
+    const last = list.length - 1
+    if (last < 0 || !list[last].auto) return list
+    return list.map((row, index) => index === last ? { ...row, amount: amountText(totalCents - sumOf(list.slice(0, last))) } : row)
+  }
+
+  // Ao sair do campo de valor: formata e distribui o que falta na linha seguinte. Se o foco foi para um botao
+  // (ex.: Salvar), nao cria linha nova: o layout deslocaria o botao e o clique se perderia.
+  function commit(index, nextFocus) {
+    const mayAppend = !nextFocus || ['INPUT', 'SELECT', 'TEXTAREA'].includes(nextFocus.tagName)
+    setRows(previous => {
+      let list = previous.map((row, position) => {
+        const cents = position === index ? toCents(row.amount) : null
+        return cents !== null && cents > 0n ? { ...row, amount: amountText(cents) } : row
+      })
+      const rest = totalCents - sumOf(list)
+      if (mayAppend && (toCents(list[index].amount) ?? 0n) > 0n && index === list.length - 1 && rest > 0n && list.length < 10) {
+        list = [...list, { ...emptyRow, amount: amountText(rest), auto: true }]
+      }
+      return rebalance(list)
+    })
+  }
+
+  function addRow() {
+    setNotice('')
+    setRows(previous => [...previous.map(row => ({ ...row, auto: false })), { ...emptyRow, amount: amountText(totalCents - sumOf(previous)), auto: true }])
+  }
+
+  function removeRow(index) {
+    setNotice('')
+    setRows(previous => rebalance(previous.filter((_, position) => position !== index)))
+  }
+
+  function fillRemaining(index) {
+    setNotice('')
+    setRows(previous => previous.map((row, position) => position === index
+      ? { ...row, amount: amountText(totalCents - sumOf(previous.filter((_, other) => other !== position))), auto: false } : row))
+  }
 
   function change(index, patch) {
     setNotice('')
@@ -54,6 +106,7 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
     setNotice('')
     const payments = []
     for (const [index, row] of rows.entries()) {
+      if (isDraftSuggestion(row)) continue
       const method = methodOf(row.methodId)
       const cents = toCents(row.amount)
       if (!method || cents === null || cents === 0n) {
@@ -73,12 +126,13 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
         ...(row.authorizationCode.trim() && { authorizationCode: row.authorizationCode.trim() }),
       })
     }
-    if (paid > serverCents(total)) {
+    if (paid > totalCents) {
       setError('A soma dos pagamentos excede o total da venda.')
       return
     }
     try {
       await mutation.mutateAsync(payments)
+      setRows(previous => previous.map(row => ({ ...row, auto: false })))
       setNotice('Pagamentos salvos. Eles precisam fechar com o total para confirmar a venda.')
     } catch (err) { setError(err.message) }
   }
@@ -98,8 +152,13 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
               {methods.filter(item => item.active || item.id === row.methodId).map(item =>
                 <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label>
-          <label>Valor {number} (R$)<input inputMode="decimal" maxLength={13} value={row.amount}
-            onChange={event => change(index, { amount: event.target.value })} /></label>
+          <div className="payment-amount">
+            <label>Valor {number} (R$)<input inputMode="decimal" maxLength={13} value={row.amount}
+              onChange={event => change(index, { amount: event.target.value, auto: false })} onBlur={event => commit(index, event.relatedTarget)} /></label>
+            {index === lastCounted && remaining !== 0n && (toCents(row.amount) ?? 0n) + remaining > 0n && <button type="button" className="inline-button"
+              aria-label={`Preencher o restante no pagamento ${number}`} onClick={() => fillRemaining(index)}>
+              {remaining > 0n ? `+ ${fromCents(remaining)} (restante)` : `Ajustar para ${amountText((toCents(row.amount) ?? 0n) + remaining)}`}</button>}
+          </div>
           {method && method.maxInstallments > 1 && <label>Parcelas {number}
             <input type="number" min={1} max={method.maxInstallments} value={row.installments}
               onChange={event => change(index, { installments: event.target.value })} /></label>}
@@ -115,15 +174,17 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
           </>}
           {method && <span className="catalog-hint">{kindNames[method.kind]}{method.kind === 'RECEIVABLE' && ' · gera contas a receber ao confirmar'}</span>}
           <button type="button" className="secondary-button" aria-label={`Remover pagamento ${number}`}
-            onClick={() => { setNotice(''); setRows(previous => previous.filter((_, position) => position !== index)) }}>Remover</button>
+            onClick={() => removeRow(index)}>Remover</button>
         </div>
       })}
       <div className="order-actions">
         <button type="button" className="secondary-button" disabled={rows.length >= 10}
-          onClick={() => { setNotice(''); setRows(previous => [...previous, { ...emptyRow }]) }}>Adicionar pagamento</button>
+          onClick={addRow}>Adicionar pagamento</button>
         <button type="submit" className="primary-button">{mutation.isPending ? 'Salvando pagamentos...' : 'Salvar pagamentos'}</button>
+        {dirty && <span className="payments-dirty" role="status">Alterações não salvas</span>}
       </div>
     </fieldset>
+    <div className={`payments-meter ${remaining === 0n ? 'ok' : remaining > 0n ? 'short' : 'over'}`} aria-hidden="true"><span style={{ width: `${percent}%` }} /></div>
     <p className="payments-balance" role="status">Pago: <strong>{fromCents(paid)}</strong> · {remaining === 0n
       ? 'Fecha com o total.' : remaining > 0n ? `Falta ${fromCents(remaining)}.` : `Excede em ${fromCents(-remaining)}.`}</p>
     {notice && <div className="alert alert-success" role="status">{notice}</div>}
