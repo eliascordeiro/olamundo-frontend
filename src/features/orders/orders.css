@@ -40,3 +40,6 @@
 }
 .orders-history-header { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--b-dfe7df); scroll-margin-top: 12px; }
 .orders-history-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Botoes de acao da venda: mesma altura e espaco entre si (primario e secundario tinham alturas diferentes). */
+.order-actions .primary-button, .order-actions .secondary-button { min-height: 44px; }
+.order-detail > .primary-button, .order-detail > .secondary-button { min-height: 44px; margin: 8px 12px 8px 0; }

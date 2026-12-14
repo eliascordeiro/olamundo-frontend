@@ -212,7 +212,7 @@ function PaymentsEditor({ userId, store, orderId, total, saved, methods }) {
             <label>Autorização {number}<input maxLength={20} value={row.authorizationCode}
               onChange={event => change(index, { authorizationCode: event.target.value })} /></label>
           </>}
-          {method && <span className="catalog-hint">{kindNames[method.kind]}{method.kind === 'RECEIVABLE' && ' · gera contas a receber ao confirmar'}</span>}
+          {method && <span className={`catalog-hint${method.kind === 'RECEIVABLE' ? ' payment-note' : ''}`}>{kindNames[method.kind]}{method.kind === 'RECEIVABLE' && ' · gera contas a receber ao confirmar'}</span>}
           <button type="button" className="secondary-button" aria-label={`Remover pagamento ${number}`}
             onClick={() => removeRow(index)}>Remover</button>
           {issue && <p className="payment-issue">{issue}</p>}
