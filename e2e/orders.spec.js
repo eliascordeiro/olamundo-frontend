@@ -410,7 +410,7 @@ test('resposta tardia do cancelamento nao interfere na loja ativa', async ({ pag
   api.holdCancelResponse = new Promise(resolve => { release = resolve })
   await page.getByRole('button', { name: 'Confirmar cancelamento definitivo', exact: true }).click()
   await expect.poll(() => cancellations(api).length).toBe(1)
-  await expect(page.getByRole('button', { name: 'Cancelanda venda...', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Cancelando venda...', exact: true })).toBeDisabled()
   await page.getByLabel('Loja ativa').selectOption('south')
   await page.getByRole('button', { name: 'Vendas', exact: true }).click()
   await showHistory(page)

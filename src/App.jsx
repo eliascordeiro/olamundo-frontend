@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLogin, useLogout, useRegister, useSession } from './queries'
 import StoreCatalog from './features/catalog/StoreCatalog'
 import PlatformConsole from './features/platform/PlatformConsole'
 import AcceptInvite from './features/platform/AcceptInvite'
 import workspaceSections from './features/workspaceSections'
+import CommandPalette from './components/CommandPalette'
+import ShortcutHelp from './components/ShortcutHelp'
 import Icon from './components/Icon'
 import { saveTheme, readTheme, otherTheme, themes } from './theme'
 import './App.css'
@@ -160,6 +162,8 @@ function Workspace({ user }) {
   const busy = logoutMutation.isPending
   const [collapsed, setCollapsed] = useState(readSidebarPreference)
   const [theme, setTheme] = useState(readTheme)
+  const [palette, setPalette] = useState(false)
+  const [help, setHelp] = useState(false)
 
   function toggleTheme() {
     const next = otherTheme(theme)
@@ -177,6 +181,49 @@ function Workspace({ user }) {
     setSection(nextSection)
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }
+
+  // Atalhos globais: Ctrl+K (ir para tela), F2 (buscar produto), F9 (salvar rascunho), / (busca da tela) e ? (ajuda).
+  useEffect(() => {
+    function focusProductSearch() {
+      const find = () => document.querySelector('[data-hotkey-target="product-search"]')
+      const input = find()
+      if (input) { input.focus(); input.select?.(); return }
+      changeSection('orders')
+      let tries = 0
+      const retry = () => {
+        const element = find()
+        if (element) element.focus()
+        else if (tries++ < 30) requestAnimationFrame(retry)
+      }
+      requestAnimationFrame(retry)
+    }
+
+    function onKey(event) {
+      const modalOpen = Boolean(document.querySelector('dialog[open]'))
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (!modalOpen) setPalette(true)
+        return
+      }
+      if (modalOpen) return
+      if (event.key === 'F2') { event.preventDefault(); focusProductSearch(); return }
+      if (event.key === 'F9') {
+        const button = document.querySelector('[data-hotkey="save-draft"]')
+        if (button && !button.disabled) { event.preventDefault(); button.click() }
+        return
+      }
+      const target = event.target
+      const typing = target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      if (typing || event.ctrlKey || event.altKey || event.metaKey) return
+      if (event.key === '?') { event.preventDefault(); setHelp(true) }
+      else if (event.key === '/') {
+        const search = document.querySelector('main input[type="search"]')
+        if (search) { event.preventDefault(); search.focus() }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   async function signOut() {
     setError('')
@@ -200,7 +247,7 @@ function Workspace({ user }) {
     <div className="workspace-content">
       <header className="workspace-header">
         <div className="workspace-location"><Icon name="store" size={18} /><span>Operação de loja <span aria-hidden="true">/</span> <strong>{workspaceSections.find(item => item.id === section).label}</strong></span></div>
-        <div className="account-menu"><button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Mudar para ${themes.find(item => item.id === otherTheme(theme)).label.toLowerCase()}`} title={`Tema atual: ${themes.find(item => item.id === theme).label}`}><Icon name={theme === 'dark' ? 'moon' : 'contrast'} size={18} /></button><span className="account-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span><span>{user.name}</span><button type="button" className="secondary-button" onClick={signOut} disabled={busy}><Icon name="exit" size={17} /> Sair</button></div>
+        <div className="account-menu"><button type="button" className="theme-toggle" onClick={() => setHelp(true)} aria-label="Atalhos do teclado" title="Atalhos do teclado (?)">?</button><button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Mudar para ${themes.find(item => item.id === otherTheme(theme)).label.toLowerCase()}`} title={`Tema atual: ${themes.find(item => item.id === theme).label}`}><Icon name={theme === 'dark' ? 'moon' : 'contrast'} size={18} /></button><span className="account-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span><span>{user.name}</span><button type="button" className="secondary-button" onClick={signOut} disabled={busy}><Icon name="exit" size={17} /> Sair</button></div>
       </header>
       <main className="workspace-body" id="workspace-content" tabIndex={-1} data-section={section}>
         <div className="workspace-intro"><div><span className="section-kicker">CADA ATENDIMENTO COMEÇA COM ORGANIZAÇÃO</span><h1>Olá, {user.name.split(' ')[0]}<span className="brand-dot">.</span></h1><p>Produtos, estoque e vendas. No contexto certo, para atender melhor.</p></div><span className="retail-signature"><Icon name="sofa" size={22} /> Sua loja, mais próxima.</span></div>
@@ -208,6 +255,8 @@ function Workspace({ user }) {
         <StoreCatalog userId={user.id} section={section} onSectionChange={changeSection} canCreateStore={user.platformOwner === true} />
       </main>
     </div>
+    {palette && <CommandPalette sections={workspaceSections} current={section} onSelect={changeSection} onClose={() => setPalette(false)} />}
+    {help && <ShortcutHelp onClose={() => setHelp(false)} />}
   </div>
 }
 

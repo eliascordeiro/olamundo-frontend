@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './flow.css'
 
 // Blocos compartilhados das telas de lançamento (transferências, entradas, pedidos).
@@ -15,27 +15,58 @@ export function FlowToolbar({ children }) {
   return <div className="flow-toolbar">{children}</div>
 }
 
-/** Busca de produto: Enter adiciona o primeiro resultado e o foco volta ao campo. */
+const normalizeCode = text => text.toLowerCase().replace(/[.\s-]/g, '')
+
+/**
+ * Busca de produto pensada para o balcao: Enter adiciona o resultado destacado e o foco volta ao campo; setas movem o
+ * destaque; codigo exato (leitor de codigo de barras) tem prioridade; Enter antes da resposta do servidor fica na fila.
+ */
 export function ProductSearch({ value, onChange, results, fetching, onAdd, addLabel, isAdded, inputRef }) {
   const fallback = useRef(null)
   const ref = inputRef ?? fallback
+  const [active, setActive] = useState(0)
+  const [queued, setQueued] = useState(false)
   const visible = value.trim().length >= 2 ? results ?? [] : null
+
+  function pick(list) {
+    return list.find(product => normalizeCode(product.sku) === normalizeCode(value)) ?? list[Math.min(active, list.length - 1)]
+  }
+
+  function add(product) {
+    onAdd(product)
+    setActive(0)
+    ref.current?.focus()
+  }
+
+  useEffect(() => { setActive(0) }, [value])
+  useEffect(() => {
+    if (!queued || !visible) return
+    if (visible.length > 0) add(pick(visible))
+    if (visible.length > 0 || !fetching) setQueued(false)
+  })
+
   return <div className="flow-search">
     <label className="flow-field"><span>Adicionar produto</span>
       <span className="flow-search-box">
-        <input ref={ref} type="search" maxLength={100} value={value} autoComplete="off"
-          placeholder="Digite o nome ou o código (2 letras ou mais)"
-          onChange={event => onChange(event.target.value)}
+        <input ref={ref} type="search" maxLength={100} value={value} autoComplete="off" data-hotkey-target="product-search"
+          placeholder="Digite o nome ou o código (2 letras ou mais) · F2"
+          onChange={event => { setQueued(false); onChange(event.target.value) }}
           onKeyDown={event => {
-            if (event.key === 'Enter' && visible?.length) { event.preventDefault(); onAdd(visible[0]); ref.current?.focus() }
+            if (event.key === 'ArrowDown' && visible?.length) { event.preventDefault(); setActive(index => (index + 1) % visible.length) }
+            else if (event.key === 'ArrowUp' && visible?.length) { event.preventDefault(); setActive(index => (index - 1 + visible.length) % visible.length) }
+            else if (event.key === 'Enter') {
+              event.preventDefault()
+              if (visible?.length) add(pick(visible))
+              else if (value.trim().length >= 2) setQueued(true)
+            }
           }} />
       </span></label>
     {visible && (visible.length > 0
       ? <ul className="flow-results" aria-label="Produtos encontrados">
-        {visible.map(product => <li key={product.id}>
+        {visible.map((product, index) => <li key={product.id} aria-current={index === active ? 'true' : undefined}>
           <div className="flow-info"><strong>{product.name}</strong><span>{product.sku}</span></div>
           <button type="button" className="secondary-button" aria-label={addLabel(product)}
-            onClick={() => { onAdd(product); ref.current?.focus() }}>{isAdded(product) ? 'Já incluído' : 'Adicionar'}</button></li>)}</ul>
+            onClick={() => add(product)}>{isAdded(product) ? 'Já incluído' : 'Adicionar'}</button></li>)}</ul>
       : !fetching && <p className="flow-empty-hint" role="status">Nenhum produto encontrado.</p>)}
   </div>
 }

@@ -41,7 +41,7 @@ function OrderDetail({ userId, store, orderId }) {
   const reasonId = useId()
   const [error, setError] = useState('')
   const canWrite = store.role === 'OWNER' || store.role === 'MANAGER'
-  if (order.isPending) return <p role="status">Carreganda venda...</p>
+  if (order.isPending) return <p role="status">Carregando venda...</p>
   if (order.isError) return <QueryError query={order} label="Não foi possível consultar a venda" />
   const { summary, items } = order.data
 
@@ -113,7 +113,7 @@ function OrderDetail({ userId, store, orderId }) {
       {!armed ? <button type="button" className="primary-button" onClick={() => setArmed(true)}>Confirmar venda</button>
         : <div className="order-actions">
           <button type="button" className="primary-button" disabled={confirmation.sending} onClick={confirm}>
-            {confirmation.sending ? 'Confirmanda venda...' : 'Confirmar e baixar estoque'}
+            {confirmation.sending ? 'Confirmando venda...' : 'Confirmar e baixar estoque'}
           </button>
           <button type="button" className="secondary-button" disabled={confirmation.sending}
             onClick={() => setArmed(false)}>Voltar sem confirmar</button>
@@ -136,7 +136,7 @@ function OrderDetail({ userId, store, orderId }) {
             Após recarregar, consulte a situação da venda antes de tentar novamente.</p>}
           <div className="order-actions">
             <button type="submit" className="primary-button" disabled={cancellation.sending}>
-              {cancellation.sending ? 'Cancelanda venda...' : cancellation.pendingOperation
+              {cancellation.sending ? 'Cancelando venda...' : cancellation.pendingOperation
                 ? 'Repetir mesmo cancelamento' : 'Confirmar cancelamento definitivo'}
             </button>
             {!cancellation.pendingOperation && <button type="button" className="secondary-button"
@@ -295,8 +295,9 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
       {error && <div role="alert" className="alert alert-error">{error}</div>}
       <div className="flow-footer">
         <p className="flow-total" role="status">Total estimado: <strong>{draft.items.length > 0 ? money(centsText(estimate)) : 'R$ 0,00'}</strong></p>
-        <button type="submit" className="primary-button" disabled={creation.sending || (!draft.items.length && !creation.pendingOperation)}>
-          {creation.sending ? 'Salvanda venda...' : creation.pendingOperation ? 'Confirmar mesmo rascunho' : 'Salvar rascunho da venda'}
+        <button type="submit" className="primary-button" data-hotkey="save-draft" title="Atalho: F9"
+          disabled={creation.sending || (!draft.items.length && !creation.pendingOperation)}>
+          {creation.sending ? 'Salvando venda...' : creation.pendingOperation ? 'Confirmar mesmo rascunho' : 'Salvar rascunho da venda'}
         </button>
       </div>
     </form>
@@ -315,8 +316,8 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
         <option value="">Todas</option><option value="DRAFT">Rascunho</option>
         <option value="CONFIRMED">Confirmado</option><option value="CANCELLED">Cancelado</option></select></FlowField>
     </FlowToolbar>
-    {orders.isPending ? <p role="status">Carreganda vendas...</p>
-      : orders.isError ? <QueryError query={orders} label="Não foi possível listar os vendas" />
+    {orders.isPending ? <p role="status">Carregando vendas...</p>
+      : orders.isError ? <QueryError query={orders} label="Não foi possível listar as vendas" />
         : orders.data.content.length === 0 ? <p className="flow-empty">Nenhuma venda nesta página.</p>
           : <ul className="flow-cards">{orders.data.content.map(order => <li key={order.id} className="flow-card">
             <span className="flow-number">#{order.number}</span>
@@ -328,7 +329,7 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
             <button type="button" className="secondary-button" onClick={() => onSelectOrder(order.id)}
               aria-label={`Ver venda ${order.id}`}>Ver venda nº {order.number}</button>
           </li>)}</ul>}
-    <nav className="catalog-pagination" aria-label="Páginas dos vendas">
+    <nav className="catalog-pagination" aria-label="Páginas das vendas">
       <button type="button" className="secondary-button" disabled={page === 0 || orders.isFetching}
         onClick={() => setPage(value => value - 1)}>Vendas anteriores</button>
       <span>Página {page + 1}</span>
