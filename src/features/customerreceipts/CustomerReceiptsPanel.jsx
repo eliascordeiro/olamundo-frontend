@@ -1,34 +1,41 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import Icon from '../../components/Icon'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
 import { useToast } from '../../components/toastContext'
 import QueryError from '../../components/QueryError'
-import { FlowField, FlowFooter, FlowToolbar, StatusBadge } from '../../components/flow'
+import { FlowField, FlowFooter, FlowToolbar, ProductSearch, QtyStepper, RemoveButton, StatusBadge } from '../../components/flow'
 import { fromCents, isoDate, money, plainDecimal, toCents } from '../payments/format'
+import { useProductSearch } from '../catalog/queries'
 import { useCustomers } from '../customers/queries'
+import { useStoreProfile } from '../storeprofile/queries'
+import { ReceiptDocument, ReceiptPrint, deliveryNames, paymentNames } from './ReceiptDocument'
+import { LINE_WIDTH, MAX_LINES, phraseGroups, wrapText } from './text'
 import { useCancelCustomerReceipt, useCreateCustomerReceipt, useCustomerReceipt, useCustomerReceipts } from './queries'
 import '../payments/payments.css'
 import '../customers/customers.css'
 import './receipts.css'
 
-const deliveryNames = { NORMAL: 'Normal', ENCOMENDA: 'Encomenda' }
-const paymentNames = { CREDITO: 'Crédito', DEBITO: 'Débito', DINHEIRO: 'Dinheiro', CARNE: 'Carnê', OUTROS: 'Outros' }
 const statusNames = { ISSUED: 'Emitido', CANCELLED: 'Cancelado' }
 const today = () => new Date().toLocaleDateString('sv-SE')
-const emptyItem = () => ({ productCode: '', description: '', quantity: '1' })
-const emptyValues = () => ({ customerId: '', issueDate: today(), amount: '', lines: ['', '', '', ''],
-  deliveryType: 'NORMAL', paymentMethod: 'DINHEIRO', items: [] })
+const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })
+const emptyValues = () => ({ customerId: '', issueDate: today(), amount: '', notes: '', deliveryType: 'NORMAL', paymentMethod: 'DINHEIRO', items: [] })
+const fromPending = pending => ({ customerId: pending.customerId, issueDate: pending.issueDate, amount: String(pending.amount).replace('.', ','),
+  notes: pending.descriptionLines.join('\n'), deliveryType: pending.deliveryType, paymentMethod: pending.paymentMethod,
+  items: pending.items.map(item => ({ productCode: item.productCode ?? '', description: item.description, quantity: String(item.quantity), catalog: Boolean(item.productCode) })) })
 
 function NewReceipt({ userId, store, onCreated }) {
   const creation = useCreateCustomerReceipt(userId, store.id)
   const [values, setValues] = useState(emptyValues)
   const [search, setSearch] = useState('')
   const [term, setTerm] = useState('')
+  const [productSearch, setProductSearch] = useState('')
   const [error, setError] = useState('')
   const pending = creation.pendingOperation
   const customers = useCustomers(userId, store.id, term, 0)
-  useUnsavedGuard(JSON.stringify(values) !== JSON.stringify({ ...emptyValues() }))
+  const found = useProductSearch(userId, store.id, productSearch.trim())
+  useUnsavedGuard(JSON.stringify(values) !== JSON.stringify(emptyValues()))
 
   useEffect(() => {
     const next = search.trim()
@@ -37,13 +44,27 @@ function NewReceipt({ userId, store, onCreated }) {
     return () => clearTimeout(timer)
   }, [search, term])
 
-  const shown = pending ? { customerId: pending.customerId, issueDate: pending.issueDate,
-    amount: String(pending.amount).replace('.', ','), lines: [0, 1, 2, 3].map(index => pending.descriptionLines[index] ?? ''),
-    deliveryType: pending.deliveryType, paymentMethod: pending.paymentMethod,
-    items: pending.items.map(item => ({ productCode: item.productCode ?? '', description: item.description, quantity: String(item.quantity) })) } : values
+  const shown = pending ? fromPending(pending) : values
+  const lines = wrapText(shown.notes)
   const set = (name, value) => setValues(previous => ({ ...previous, [name]: value }))
-  const setLine = (index, value) => set('lines', values.lines.map((line, position) => position === index ? value : line))
   const setItem = (index, name, value) => set('items', values.items.map((item, position) => position === index ? { ...item, [name]: value } : item))
+
+  function addProduct(product) {
+    const index = values.items.findIndex(item => item.catalog && item.productCode === product.sku)
+    if (index >= 0) setItem(index, 'quantity', String(Math.min((Number(values.items[index].quantity) || 0) + 1, 9999)))
+    else if (values.items.length < 30) set('items', [...values.items, { productCode: product.sku, description: product.name.slice(0, 60), quantity: '1', catalog: true }])
+    setProductSearch('')
+  }
+
+  function addPhrase(phrase) {
+    set('notes', values.notes.trim() ? `${values.notes.trimEnd()}\n${phrase}` : phrase)
+  }
+
+  function addDeliveryDate(date) {
+    if (!date) return
+    const text = weekday.format(new Date(`${date}T12:00:00`))
+    addPhrase(`Entrega ${text}`)
+  }
 
   async function submit(event) {
     event.preventDefault()
@@ -53,14 +74,14 @@ function NewReceipt({ userId, store, onCreated }) {
       if (!values.customerId) return setError('Escolha o cliente.')
       if (cents === null || cents <= 0n) return setError('Informe o valor com até duas casas decimais.')
       if (!values.issueDate) return setError('Informe a data.')
+      if (lines.length > MAX_LINES) return setError(`As observações ocupam ${lines.length} linhas; o recibo aceita até ${MAX_LINES}. Encurte o texto.`)
       if (values.items.some(item => item.description.trim().length === 0 || !/^[1-9]\d{0,3}$/.test(item.quantity))) {
         return setError('Cada produto precisa de descrição e quantidade de 1 a 9999.')
       }
     }
     try {
       const created = await creation.submit({
-        customerId: values.customerId, issueDate: values.issueDate, amount: plainDecimal(cents ?? 0n),
-        descriptionLines: values.lines.map(line => line.trim()).filter(Boolean),
+        customerId: values.customerId, issueDate: values.issueDate, amount: plainDecimal(cents ?? 0n), descriptionLines: lines,
         deliveryType: values.deliveryType, paymentMethod: values.paymentMethod,
         items: values.items.map(item => ({ ...(item.productCode.trim() && { productCode: item.productCode.trim() }),
           description: item.description.trim(), quantity: Number(item.quantity) })),
@@ -101,27 +122,39 @@ function NewReceipt({ userId, store, onCreated }) {
             <select aria-label="Pagamento" value={shown.paymentMethod} onChange={event => set('paymentMethod', event.target.value)}>
               {Object.entries(paymentNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></FlowField>
         </div>
-        <div className="receipt-lines">
-          {shown.lines.map((line, index) => <FlowField key={index} label={`Descrição, linha ${index + 1}`}>
-            <input maxLength={70} value={line} onChange={event => setLine(index, event.target.value)} /></FlowField>)}
-        </div>
       </div>
       <div className="flow-section">
         <h3>Produtos</h3>
-        <div className="receipt-items">
-          {shown.items.map((item, index) => <div className="receipt-item-row" key={index}>
-            <FlowField label={`Código ${index + 1}`}>
-              <input maxLength={20} value={item.productCode} onChange={event => setItem(index, 'productCode', event.target.value)} /></FlowField>
-            <FlowField label={`Descrição do produto ${index + 1}`}>
-              <input maxLength={60} value={item.description} onChange={event => setItem(index, 'description', event.target.value)} /></FlowField>
-            <FlowField label={`Quantidade ${index + 1}`}>
-              <input inputMode="numeric" maxLength={4} value={item.quantity} onChange={event => setItem(index, 'quantity', event.target.value)} /></FlowField>
-            <button type="button" className="secondary-button" aria-label={`Remover produto ${index + 1}`}
-              onClick={() => set('items', values.items.filter((_, position) => position !== index))}>Remover</button>
-          </div>)}
-        </div>
-        {!pending && values.items.length < 30 && <button type="button" className="secondary-button"
-          onClick={() => set('items', [...values.items, emptyItem()])}>+ Adicionar produto</button>}
+        {!pending && <ProductSearch value={productSearch} onChange={setProductSearch} results={found.data?.content}
+          fetching={found.isPending || found.isFetching} onAdd={addProduct} addLabel={product => `Incluir ${product.name} no recibo`}
+          isAdded={product => values.items.some(item => item.catalog && item.productCode === product.sku)} />}
+        {shown.items.length === 0 ? <p className="catalog-hint">Opcional. Busque pelo nome ou código; o recibo leva o nome e o código do catálogo.</p>
+          : <ul className="receipt-items" aria-label="Produtos do recibo">{shown.items.map((item, index) => <li key={index} className="receipt-item">
+            {item.catalog
+              ? <div className="flow-info"><strong>{item.description}</strong><span>{item.productCode}</span></div>
+              : <div className="receipt-custom">
+                <FlowField label={`Código ${index + 1}`}><input maxLength={20} value={item.productCode} onChange={event => setItem(index, 'productCode', event.target.value)} /></FlowField>
+                <FlowField label={`Descrição do produto ${index + 1}`}><input maxLength={60} value={item.description} onChange={event => setItem(index, 'description', event.target.value)} /></FlowField>
+              </div>}
+            <QtyStepper name={item.description || `item ${index + 1}`} value={item.quantity} onChange={value => setItem(index, 'quantity', value)} />
+            {!pending && <RemoveButton name={`produto ${index + 1}`} onClick={() => set('items', values.items.filter((_, position) => position !== index))} />}
+          </li>)}</ul>}
+        {!pending && values.items.length < 30 && <button type="button" className="inline-button"
+          onClick={() => set('items', [...values.items, { productCode: '', description: '', quantity: '1', catalog: false }])}>+ Item que não está no catálogo</button>}
+      </div>
+      <div className="flow-section">
+        <h3>Observações do recibo</h3>
+        <FlowField label="Combinado com o cliente">
+          <textarea className="receipt-notes" rows={3} value={shown.notes} placeholder="Ex.: entrega sexta-feira, montagem em até 5 dias úteis"
+            aria-invalid={lines.length > MAX_LINES || undefined} onChange={event => set('notes', event.target.value)} /></FlowField>
+        <p className={`receipt-counter${lines.length > MAX_LINES ? ' over' : ''}`} role="status">
+          {lines.length} de {MAX_LINES} linhas · o texto quebra sozinho em linhas de até {LINE_WIDTH} caracteres</p>
+        {!pending && <div className="receipt-phrases" aria-label="Frases prontas">
+          {phraseGroups.map(([group, phrases]) => <div key={group}><small>{group}</small>
+            {phrases.map(phrase => <button type="button" key={phrase} className="receipt-chip" aria-label={`Inserir: ${phrase}`} onClick={() => addPhrase(phrase)}>{phrase}</button>)}</div>)}
+          <div><small>Data de entrega</small>
+            <input type="date" aria-label="Inserir data de entrega" value="" min={today()} onChange={event => addDeliveryDate(event.target.value)} /></div>
+        </div>}
       </div>
     </fieldset>
     {pending && <p className="flow-hint" role="status">Há uma emissão aguardando confirmação. Confirme o mesmo envio para evitar duplicação.</p>}
@@ -135,30 +168,24 @@ function NewReceipt({ userId, store, onCreated }) {
 
 function Sheet({ userId, store, id, onBack }) {
   const receipt = useCustomerReceipt(userId, store.id, id)
+  const profile = useStoreProfile(userId, store.id).data
+  const [copies, setCopies] = useState(1)
   if (receipt.isPending) return <p role="status">Carregando recibo...</p>
   if (receipt.isError) return <QueryError query={receipt} label="Não foi possível carregar o recibo" />
-  const data = receipt.data
-  return <div>
+
+  function print(count) {
+    flushSync(() => setCopies(count))
+    window.print()
+  }
+
+  return <div className="rc-view">
     <div className="receipt-sheet-actions">
       <button type="button" className="secondary-button" onClick={onBack}>Voltar</button>
-      <button type="button" className="primary-button" onClick={() => window.print()}>Imprimir recibo</button>
+      <button type="button" className="primary-button" onClick={() => print(1)}>Imprimir recibo</button>
+      <button type="button" className="secondary-button" onClick={() => print(2)}>Imprimir 2 vias (cliente e loja)</button>
     </div>
-    <article className="receipt-sheet" aria-label={`Recibo ${data.number}`}>
-      <header>
-        <div><h2>Recibo nº {data.number}</h2><p>{store.name}</p></div>
-        <div><p>Data: {isoDate(data.issueDate)}</p>
-          {data.status === 'CANCELLED' && <p className="receipt-cancelled-mark">CANCELADO</p>}</div>
-      </header>
-      <p>Cliente: <strong>{data.customerName}</strong>{data.customerDocument && ` · ${data.customerDocument}`}</p>
-      <p>Valor: <strong>{money(data.amount)}</strong></p>
-      <p>Pagamento: {paymentNames[data.paymentMethod]} · Entrega: {deliveryNames[data.deliveryType]}</p>
-      {data.descriptionLines.map((line, index) => <p key={index}>{line}</p>)}
-      {data.items.length > 0 && <table>
-        <thead><tr><th>Código</th><th>Descrição</th><th>Qtde</th></tr></thead>
-        <tbody>{data.items.map(item => <tr key={item.line}><td>{item.productCode ?? ''}</td><td>{item.description}</td><td>{item.quantity}</td></tr>)}</tbody>
-      </table>}
-      <div className="receipt-signature">Assinatura</div>
-    </article>
+    <ReceiptDocument receipt={receipt.data} store={store} profile={profile} />
+    <ReceiptPrint userId={userId} store={store} receipt={receipt.data} copies={copies} />
   </div>
 }
 

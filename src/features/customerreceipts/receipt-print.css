@@ -1,0 +1,71 @@
+/* Recibo: pre-visualizacao na tela e impressao A4 (1 via, ou 2 vias na mesma folha). */
+.rc-print-root { display: none; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body:has(> .rc-print-root) { background: #fff !important; }
+  body:has(> .rc-print-root) > *:not(.rc-print-root) { display: none !important; }
+  .rc-print-root { display: block; }
+  .rc-print-root, .rc-print-root * { visibility: visible !important; }
+  .rc-print-root .rc-doc { box-shadow: none; border: 0; padding: 0; }
+  .rc-copy { break-inside: avoid; }
+  /* 2 vias na mesma folha: layout compacto, cada via com meia folha. */
+  .rc-print-root.two .rc-copy { height: 137mm; overflow: hidden; }
+  .rc-print-root.two .rc-doc { font-size: 9pt; }
+  .rc-print-root.two .rc-header { padding-bottom: 6px; }
+  .rc-print-root.two .rc-brand h1 { font-size: 15pt; }
+  .rc-print-root.two .rc-ticket { padding: 5px 12px; }
+  .rc-print-root.two .rc-ticket strong { font-size: 14pt; }
+  .rc-print-root.two .rc-amount { margin: 8px 0 6px; padding: 5px 12px; }
+  .rc-print-root.two .rc-amount strong { font-size: 18pt; }
+  .rc-print-root.two .rc-statement { margin: 5px 0; }
+  .rc-print-root.two .rc-table { margin: 4px 0; }
+  .rc-print-root.two .rc-table td { padding: 2px 6px; }
+  .rc-print-root.two .rc-notes { margin: 5px 0; padding: 4px 10px; }
+  .rc-print-root.two .rc-chips { margin: 6px 0; gap: 6px; }
+  .rc-print-root.two .rc-chips span { padding: 2px 10px; }
+  .rc-print-root.two .rc-place { margin-top: 6px; }
+  .rc-print-root.two .rc-signatures { margin-top: 14px; }
+  /* Muitos produtos: uma via por folha, sem cortar nada. */
+  .rc-print-root.two.long .rc-copy { height: auto; overflow: visible; break-after: page; }
+  .rc-print-root.two.long .rc-cut { display: none; }
+}
+.rc-cut { margin: 2mm 0 0; border-top: 1px dashed #9aa6a0; text-align: center; font-size: 7.5pt; color: #8a968f; line-height: 1; }
+.rc-cut span { position: relative; top: -5px; background: #fff; padding: 0 8px; }
+
+.rc-doc {
+  --rc-ink: #1c2a24; --rc-muted: #5d6b64; --rc-line: #d9e1dc; --rc-soft: #f3f7f4; --rc-accent: #25614d;
+  position: relative; color: var(--rc-ink); background: #fff; padding: 22px 24px; border: 1px solid var(--rc-line); border-radius: 14px;
+  font: 10.5pt/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.rc-doc * { box-sizing: border-box; }
+.rc-doc h1, .rc-doc h3, .rc-doc p { margin: 0; }
+.rc-header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid var(--rc-accent); }
+.rc-brand h1 { font-size: 18pt; line-height: 1.1; color: var(--rc-accent); letter-spacing: -.3px; }
+.rc-brand p { margin-top: 2px; font-size: 8.5pt; color: var(--rc-muted); }
+.rc-ticket { min-width: 46mm; padding: 8px 14px; border-radius: 10px; background: var(--rc-accent); color: #fff; text-align: right; display: grid; gap: 1px; align-content: center; }
+.rc-ticket span { font-size: 8pt; letter-spacing: 3px; opacity: .85; }
+.rc-ticket strong { font-size: 17pt; line-height: 1.1; }
+.rc-ticket small { font-size: 9pt; opacity: .9; }
+.rc-ticket em { margin-top: 3px; font-style: normal; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .6px; opacity: .95; }
+.rc-amount { margin: 14px 0 10px; padding: 10px 16px; border-radius: 12px; background: var(--rc-soft); border: 1px solid var(--rc-line); display: grid; gap: 1px; justify-items: start; }
+.rc-amount span { font-size: 8pt; letter-spacing: 1.6px; text-transform: uppercase; color: var(--rc-muted); }
+.rc-amount strong { font-size: 24pt; line-height: 1.1; color: var(--rc-accent); font-variant-numeric: tabular-nums; }
+.rc-amount em { font-style: italic; color: var(--rc-muted); font-size: 9.5pt; }
+.rc-statement { margin: 8px 0; }
+.rc-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 9.5pt; }
+.rc-table th { padding: 4px 6px; text-align: left; font-size: 7.5pt; letter-spacing: .8px; text-transform: uppercase; color: var(--rc-muted); border-bottom: 1.5px solid var(--rc-accent); }
+.rc-table td { padding: 5px 6px; border-bottom: 1px solid var(--rc-line); }
+.rc-table tbody tr:nth-child(even) td { background: var(--rc-soft); }
+.rc-table .num { text-align: right; white-space: nowrap; }
+.rc-table .code { color: var(--rc-muted); white-space: nowrap; }
+.rc-notes { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--rc-accent); background: var(--rc-soft); }
+.rc-notes h3 { font-size: 7.5pt; letter-spacing: 1.4px; text-transform: uppercase; color: var(--rc-accent); margin-bottom: 3px; }
+.rc-notes p { font-size: 9.5pt; }
+.rc-chips { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.rc-chips span { display: grid; padding: 5px 12px; border: 1px solid var(--rc-line); border-radius: 10px; font-weight: 600; }
+.rc-chips small { font-size: 7.5pt; font-weight: 500; letter-spacing: .6px; text-transform: uppercase; color: var(--rc-muted); }
+.rc-place { margin-top: 12px; font-size: 9.5pt; color: var(--rc-muted); }
+.rc-signatures { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; text-align: center; font-size: 8.5pt; color: var(--rc-muted); }
+.rc-signatures span { display: block; height: 1px; margin-bottom: 4px; background: var(--rc-ink); }
+.rc-watermark { position: absolute; inset: 38% 0 auto; text-align: center; transform: rotate(-16deg); font-size: 54pt; font-weight: 800; letter-spacing: 6px; color: rgba(176, 0, 32, .14); pointer-events: none; }
+.rc-doc.status-cancelled .rc-ticket { background: #9b1c31; }
