@@ -110,7 +110,7 @@ function Jobs({ userId, store, canWrite }) {
         <option value="">Todos</option>{(types.data ?? []).map(type => <option key={type.id} value={type.id}>{type.name}</option>)}</select></FlowField>
       <FlowField label="Prestador"><select aria-label="Filtrar prestador" value={providerId} onChange={event => { setProviderId(event.target.value); setPage(0) }}>
         <option value="">Todos</option>{(assemblers.data ?? []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></FlowField>
-      <FlowField label="Buscar"><input type="search" maxLength={60} value={search} placeholder="Produto, cliente, prestador ou nº da venda"
+      <FlowField label="Buscar"><input type="search" maxLength={60} value={search} placeholder="Produto, cliente ou nº da venda"
         onChange={event => setSearch(event.target.value)} /></FlowField>
     </FlowToolbar>
     {jobs.isPending ? <p role="status">Carregando serviços...</p>

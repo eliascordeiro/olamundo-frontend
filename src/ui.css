@@ -116,3 +116,19 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; margin: 0 2px; b
 .shortcut-help dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: center; }
 .shortcut-help dt { white-space: nowrap; }
 .shortcut-help dd { margin: 0; }
+
+/* Lote A: ritmo vertical, listas vazias e tabelas longas. */
+.flow-toolbar { margin-bottom: 16px; }
+.flow-toolbar + .flow-form, .flow-toolbar + .flow-cards, .flow-toolbar + .flow-empty { margin-top: 0; }
+.flow-form + .flow-hint, .flow-form + p { margin-top: 12px; }
+.expense-entry { margin-top: 12px; }
+.flow-empty { padding: 36px 16px; gap: 10px; font-size: 14px; border-width: 1px; background: transparent; }
+.flow-empty::before {
+  content: ''; display: block; width: 44px; height: 44px; margin: 0 auto 4px; background: currentColor; opacity: .3;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='m3 8 9 5 9-5M12 13v8'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='m3 8 9 5 9-5M12 13v8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.report-table-wrap { max-height: 70vh; overflow: auto; }
+.report-table thead th { position: sticky; top: 0; z-index: 1; background: var(--g-f1f7f2); box-shadow: 0 1px 0 var(--b-dfe7df); }
+.report-table tfoot td { position: sticky; bottom: 0; }
+.flow-toolbar:has(> .flow-field:only-child) > .flow-field { flex: 0 1 260px; }
