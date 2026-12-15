@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLogin, useLogout, useRegister, useSession } from './queries'
+import { useForgotPassword, useLogin, useLogout, useRegister, useResendVerification, useSession } from './queries'
 import StoreCatalog from './features/catalog/StoreCatalog'
 import PlatformConsole from './features/platform/PlatformConsole'
 import AcceptInvite from './features/platform/AcceptInvite'
+import { ResetPassword, VerifyEmail } from './features/account/AccountLinks'
 import workspaceSections from './features/workspaceSections'
 import CommandPalette from './components/CommandPalette'
 import ShortcutHelp from './components/ShortcutHelp'
@@ -41,15 +42,26 @@ function AuthForm() {
   const [showPassword, setShowPassword] = useState(false)
   const loginMutation = useLogin()
   const registerMutation = useRegister()
-  const busy = loginMutation.isPending || registerMutation.isPending
+  const forgotMutation = useForgotPassword()
+  const busy = loginMutation.isPending || registerMutation.isPending || forgotMutation.isPending
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [values, setValues] = useState({ name: '', email: '', password: '' })
   const heading = useRef(null)
   const isRegister = mode === 'register'
+  const isForgot = mode === 'forgot'
+
+  function goTo(next) {
+    setMode(next)
+    setError('')
+    setNotice('')
+    setShowPassword(false)
+    setValues((previous) => ({ ...previous, password: '' }))
+    heading.current?.focus()
+  }
 
   function switchMode() {
-    setMode(isRegister ? 'login' : 'register')
+    setMode(isRegister || isForgot ? 'login' : 'register')
     setError('')
     setNotice('')
     setShowPassword(false)
@@ -66,7 +78,10 @@ function AuthForm() {
       return
     }
     try {
-      if (isRegister) {
+      if (isForgot) {
+        await forgotMutation.mutateAsync({ email: values.email.trim() })
+        setNotice('Se existir uma conta com este e-mail, enviamos um link para criar uma nova senha. Ele vale por 30 minutos. Confira também a caixa de spam.')
+      } else if (isRegister) {
         await registerMutation.mutateAsync({
           name: values.name.trim(), email: values.email.trim(), password: values.password,
         })
@@ -83,6 +98,7 @@ function AuthForm() {
     } finally {
       loginMutation.reset()
       registerMutation.reset()
+      forgotMutation.reset()
     }
   }
 
@@ -97,24 +113,36 @@ function AuthForm() {
       <div className="auth-card">
         <div className="welcome-icon"><Icon name={isRegister ? 'user' : 'grid'} size={25} /></div>
         <span className="section-kicker">SEU PONTO DE ENCONTRO COM A LOJA</span>
-        <h2 ref={heading} tabIndex={-1}>{isRegister ? 'Seu próximo passo no varejo.' : 'Bom ter você de volta.'}</h2>
-        <p className="auth-description">{isRegister ? 'Crie sua conta para começar a organizar a operação das suas lojas.' : 'Entre para consultar produtos, conferir o estoque e acompanhar os vendas da sua loja.'}</p>
-        <form onSubmit={submit} className="auth-form" aria-label={isRegister ? 'Criar conta' : 'Entrar na conta'}>
+        <h2 ref={heading} tabIndex={-1}>{isForgot ? 'Vamos recuperar seu acesso.' : isRegister ? 'Seu próximo passo no varejo.' : 'Bom ter você de volta.'}</h2>
+        <p className="auth-description">{isForgot ? 'Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.' : isRegister ? 'Crie sua conta para começar a organizar a operação das suas lojas.' : 'Entre para consultar produtos, conferir o estoque e acompanhar os vendas da sua loja.'}</p>
+        <form onSubmit={submit} className="auth-form" aria-label={isForgot ? 'Recuperar senha' : isRegister ? 'Criar conta' : 'Entrar na conta'}>
           {isRegister && <div className="field-group"><label htmlFor="name">Seu nome</label><div className="input-wrap"><Icon name="user" /><input id="name" name="name" autoComplete="name" placeholder="Como podemos chamar você?" required minLength={2} maxLength={80} disabled={busy} {...field('name')} /></div></div>}
           <div className="field-group"><label htmlFor="email">E-mail</label><div className="input-wrap"><Icon name="mail" /><input id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="voce@empresa.com.br" required maxLength={254} disabled={busy} {...field('email')} /></div></div>
-          <div className="field-group"><label htmlFor="password">Senha</label><div className="input-wrap"><Icon name="lock" /><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder={isRegister ? 'Crie uma senha forte' : 'Digite sua senha'} required minLength={isRegister ? 12 : 1} maxLength={isRegister ? 72 : 128} disabled={busy} aria-describedby={isRegister ? 'password-hint' : undefined} {...field('password')} /><button className="eye-button" type="button" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} disabled={busy}><Icon name={showPassword ? 'hide' : 'eye'} size={19} /></button></div>{isRegister && <small id="password-hint" className="field-hint">Use uma senha exclusiva com 12 a 72 caracteres (até 72 bytes).</small>}</div>
-          {!isRegister && <div className="session-note"><Icon name="lock" size={14} /> Sua sessão expira após 30 minutos de inatividade.</div>}
+          {!isForgot && <div className="field-group"><label htmlFor="password">Senha</label><div className="input-wrap"><Icon name="lock" /><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder={isRegister ? 'Crie uma senha forte' : 'Digite sua senha'} required minLength={isRegister ? 12 : 1} maxLength={isRegister ? 72 : 128} disabled={busy} aria-describedby={isRegister ? 'password-hint' : undefined} {...field('password')} /><button className="eye-button" type="button" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} disabled={busy}><Icon name={showPassword ? 'hide' : 'eye'} size={19} /></button></div>{isRegister && <small id="password-hint" className="field-hint">Use uma senha exclusiva com 12 a 72 caracteres (até 72 bytes).</small>}</div>}
+          {!isRegister && !isForgot && <div className="forgot-row"><button type="button" className="inline-button" onClick={() => goTo('forgot')} disabled={busy}>Esqueci minha senha</button></div>}
+          {!isRegister && !isForgot && <div className="session-note"><Icon name="lock" size={14} /> Sua sessão expira após 30 minutos de inatividade.</div>}
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           {notice && <div className="alert alert-success" role="status">{notice}</div>}
-          <button className="primary-button" type="submit" disabled={busy}>{busy ? <><span className="spinner" /> {isRegister ? 'Criando sua conta...' : 'Entrando...'}</> : <>{isRegister ? 'Criar minha conta' : 'Entrar no workspace'}<Icon name="arrow" size={19} /></>}</button>
+          <button className="primary-button" type="submit" disabled={busy}>{busy ? <><span className="spinner" /> {isForgot ? 'Enviando...' : isRegister ? 'Criando sua conta...' : 'Entrando...'}</> : <>{isForgot ? 'Enviar link por e-mail' : isRegister ? 'Criar minha conta' : 'Entrar no workspace'}<Icon name="arrow" size={19} /></>}</button>
         </form>
         <div className="auth-divider"><span>MAIS CLAREZA EM CADA ATENDIMENTO</span></div>
-        <p className="switch-mode">{isRegister ? 'Já faz parte da Nexo?' : 'Ainda não tem uma conta?'} <button type="button" onClick={switchMode} disabled={busy}>{isRegister ? 'Entrar na conta' : 'Começar agora'} <span aria-hidden="true">↗</span></button></p>
+        <p className="switch-mode">{isForgot ? 'Lembrou a senha?' : isRegister ? 'Já faz parte da Nexo?' : 'Ainda não tem uma conta?'} <button type="button" onClick={switchMode} disabled={busy}>{isForgot || isRegister ? 'Entrar na conta' : 'Começar agora'} <span aria-hidden="true">↗</span></button></p>
         <div className="security-note"><Icon name="shield" size={17} /><span>Seus dados protegidos. Seu foco no futuro.</span></div>
       </div>
       <footer className="auth-footer"><span>© {year} Nexo Business</span><span>Sua loja. Seu próximo passo.</span></footer>
     </section>
   )
+}
+
+function VerifyEmailBanner() {
+  const resend = useResendVerification()
+  return <div className="verify-banner" role="status">
+    <Icon name="mail" size={18} />
+    <span>{resend.isSuccess ? 'Enviamos um novo e-mail de confirmação. Confira sua caixa de entrada.' : 'Confirme seu e-mail para poder recuperar sua senha se precisar.'}</span>
+    {!resend.isSuccess && <button type="button" className="inline-button" disabled={resend.isPending}
+      onClick={() => resend.mutate()}>{resend.isPending ? 'Enviando...' : 'Reenviar e-mail'}</button>}
+    {resend.isError && <span className="verify-banner-error">{resend.error.message}</span>}
+  </div>
 }
 
 function WorkspaceMenu({ section, onSectionChange }) {
@@ -257,6 +285,7 @@ function Workspace({ user }) {
         <div className="account-menu"><button type="button" className="theme-toggle" onClick={() => setHelp(true)} aria-label="Atalhos do teclado" title="Atalhos do teclado (?)">?</button><button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Mudar para ${themes.find(item => item.id === otherTheme(theme)).label.toLowerCase()}`} title={`Tema atual: ${themes.find(item => item.id === theme).label}`}><Icon name={theme === 'dark' ? 'moon' : 'contrast'} size={18} /></button><span className="account-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span><span>{user.name}</span><button type="button" className="secondary-button" onClick={signOut} disabled={busy}><Icon name="exit" size={17} /> Sair</button></div>
       </header>
       <main className="workspace-body" id="workspace-content" tabIndex={-1} data-section={section}>
+        {user.emailVerified === false && <VerifyEmailBanner />}
         <div className="workspace-intro"><div><span className="section-kicker">CADA ATENDIMENTO COMEÇA COM ORGANIZAÇÃO</span><h1>Olá, {user.name.split(' ')[0]}<span className="brand-dot">.</span></h1><p>Produtos, estoque e vendas. No contexto certo, para atender melhor.</p></div><span className="retail-signature"><Icon name="sofa" size={22} /> Sua loja, mais próxima.</span></div>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         <StoreCatalog userId={user.id} section={section} onSectionChange={changeSection} canCreateStore={user.platformOwner === true} />
@@ -269,7 +298,7 @@ function Workspace({ user }) {
 
 function readInvite() {
   const params = new URLSearchParams(window.location.search)
-  const kinds = { convite: 'owner', acesso: 'seller' }
+  const kinds = { convite: 'owner', acesso: 'seller', redefinir: 'reset', verificar: 'verify' }
   const param = Object.keys(kinds).find(name => params.get(name) !== null)
   if (!param) return null
   const invite = { token: params.get(param), kind: kinds[param] }
@@ -289,6 +318,8 @@ function App() {
   const [invite, setInvite] = useState(initialInvite)
 
   if (checking || session.isError) return <main className="startup-screen"><Brand />{checking ? <p role="status"><span className="spinner" /> Preparando seu workspace...</p> : <><div className="alert alert-error" role="alert">{session.error.message}</div><button className="primary-button" onClick={() => session.refetch()}>Tentar novamente <Icon name="arrow" /></button></>}</main>
+  if (invite?.kind === 'reset') return <ResetPassword token={invite.token} onDone={() => setInvite(null)} />
+  if (invite?.kind === 'verify') return <VerifyEmail token={invite.token} onDone={() => setInvite(null)} />
   if (user?.platformAdmin) return <PlatformConsole key={user.id} user={user} />
   if (user) return <Workspace key={user.id} user={user} />
   if (invite) return <AcceptInvite token={invite.token} kind={invite.kind} onDone={() => setInvite(null)} />

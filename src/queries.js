@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { getCurrentUser, login, logout, register } from './api'
+import { forgotPassword, getCurrentUser, login, logout, register, resendVerification, resetPassword, verifyEmail } from './api'
 
 export const sessionKey = ['session']
 const privateQueries = { predicate: (query) => query.queryKey[0] !== sessionKey[0] }
@@ -70,6 +70,18 @@ export function useLogin() {
 export function useRegister() {
   return useMutation({
     mutationFn: ({ name, email, password }) => register(name, email, password),
+  })
+}
+
+export const useForgotPassword = () => useMutation({ mutationFn: ({ email }) => forgotPassword(email) })
+export const useResetPassword = () => useMutation({ mutationFn: ({ token, password }) => resetPassword(token, password) })
+export const useResendVerification = () => useMutation({ mutationFn: resendVerification })
+
+export function useVerifyEmail() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ token }) => verifyEmail(token),
+    onSuccess: () => client.invalidateQueries({ queryKey: sessionKey }),
   })
 }
 

@@ -669,6 +669,16 @@ export async function mockQueryApi(page, { user = null } = {}) {
         return respond(403, { message: 'Token CSRF ausente.' })
       }
       if (path === '/api/auth/register') return respond(201)
+      if (path === '/api/auth/password/forgot') { (state.authCalls ??= []).push({ path, body: request.postDataJSON() }); return respond(202) }
+      if (path === '/api/auth/password/reset') {
+        (state.authCalls ??= []).push({ path, body: request.postDataJSON() })
+        return state.resetStatus === 400 ? respond(400, { message: 'Link inválido ou expirado. Peça um novo e tente novamente.' }) : respond(204)
+      }
+      if (path === '/api/auth/email/verify') {
+        (state.authCalls ??= []).push({ path, body: request.postDataJSON() })
+        return state.verifyStatus === 400 ? respond(400, { message: 'Link inválido ou expirado. Peça um novo e tente novamente.' }) : respond(204)
+      }
+      if (path === '/api/auth/email/resend') { (state.authCalls ??= []).push({ path }); return respond(204) }
       if (path === '/api/auth/login') {
         if (state.loginStatus !== 200) return respond(state.loginStatus, { message: 'Credenciais invalidas.' })
         state.user = request.postDataJSON().email === bruno.email ? bruno : marina

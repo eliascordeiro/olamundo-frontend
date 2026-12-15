@@ -70,6 +70,10 @@ async function remove(path) {
 export const login = (email, password) => post('/api/auth/login', { email, password })
 export const register = (name, email, password) => post('/api/auth/register', { name, email, password })
 export const logout = () => post('/api/auth/logout')
+export const forgotPassword = (email) => post('/api/auth/password/forgot', { email })
+export const resetPassword = (token, password) => post('/api/auth/password/reset', { token, password })
+export const verifyEmail = (token) => post('/api/auth/email/verify', { token })
+export const resendVerification = () => post('/api/auth/email/resend')
 export const getStores = ({ page = 0, size = 20, signal } = {}) =>
   request(`/api/stores?page=${page}&size=${size}`, { signal })
 export const getStore = (storeId, { signal } = {}) =>
