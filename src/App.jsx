@@ -118,7 +118,14 @@ function AuthForm() {
 }
 
 function WorkspaceMenu({ section, onSectionChange }) {
-  return <nav className="workspace-menu" aria-label="Navegação principal">
+  const navRef = useRef(null)
+  useEffect(() => {
+    const nav = navRef.current
+    const active = nav?.querySelector('[aria-current="page"]')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    nav.scrollTo({ left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2, behavior: 'smooth' })
+  }, [section])
+  return <nav ref={navRef} className="workspace-menu" aria-label="Navegação principal">
     <span className="workspace-menu-label">DIA A DIA DA LOJA</span>
     {workspaceSections.map((item) =>
       <button key={item.id} type="button" className="workspace-nav-button"
