@@ -132,3 +132,13 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; margin: 0 2px; b
 .report-table thead th { position: sticky; top: 0; z-index: 1; background: var(--g-f1f7f2); box-shadow: 0 1px 0 var(--b-dfe7df); }
 .report-table tfoot td { position: sticky; bottom: 0; }
 .flow-toolbar:has(> .flow-field:only-child) > .flow-field { flex: 0 1 260px; }
+
+/* Celular: cabecalhos mais enxutos para o conteudo aparecer sem rolar tanto. */
+@media (max-width: 760px) {
+  .workspace-body[data-section] .store-context { padding: 10px 12px; margin-bottom: 14px; }
+  .workspace-body[data-section] .store-context-icon { display: none; }
+  .workspace-body[data-section] .store-select { font-size: 11px; }
+  .workspace-body[data-section] .store-actions { margin: -2px 0 0; }
+  .workspace-body[data-section] .team-icon { display: none; }
+  input[type="search"] { text-overflow: ellipsis; }
+}

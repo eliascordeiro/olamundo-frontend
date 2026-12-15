@@ -258,7 +258,7 @@ export default function CustomerReceiptsPanel({ userId, store }) {
           <option value="CANCELLED">Cancelados</option>
         </select></FlowField>
       <FlowField label="Buscar recibo">
-        <input type="search" maxLength={60} value={search} placeholder="Nome do cliente ou número"
+        <input type="search" maxLength={60} value={search} placeholder="Cliente ou nº"
           onChange={event => setSearch(event.target.value)} /></FlowField>
       <button type="button" className="primary-button" onClick={() => setCreating(true)}>+ Novo recibo</button>
     </FlowToolbar>
