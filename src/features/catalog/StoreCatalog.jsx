@@ -213,7 +213,8 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
     </>
   }
 
-  if (section === 'overview') return <RetailOverview store={store} draftCount={draft.items.length} onSectionChange={onSectionChange} />
+  if (section === 'overview') return <RetailOverview userId={userId} store={store} draftCount={draft.items.length} onSectionChange={onSectionChange}
+    onOpenOrder={id => { setSelectedOrderId(id); onSectionChange('orders') }} />
   if (section === 'team') return <TeamPanel userId={userId} store={store} />
   if (section === 'customers') return <CustomersPanel userId={userId} store={store} />
   if (section === 'suppliers') return <SuppliersPanel userId={userId} store={store} />
