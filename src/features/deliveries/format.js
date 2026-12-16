@@ -1,5 +1,5 @@
 export const deliveryStatusNames = { SCHEDULED: 'Agendada', DELIVERED: 'Entregue', CANCELLED: 'Cancelada' }
-export const assemblyStatusNames = { NONE: 'Sem montagem', PENDING: 'Montagem pendente', DONE: 'Montagem concluída' }
+export const assemblyStatusNames = { NONE: 'Sem serviços', PENDING: 'Serviços pendentes', DONE: 'Serviços concluídos' }
 
 export function addressLine(delivery) {
   if (!delivery.street) return 'Retirada na loja / sem endereço'
@@ -7,3 +7,4 @@ export function addressLine(delivery) {
     delivery.neighborhood, delivery.city && `${delivery.city}${delivery.state ? `/${delivery.state}` : ''}`]
   return parts.filter(Boolean).join(' · ')
 }
+export const serviceStatusNames = { OPEN: 'Em aberto', DONE: 'Concluído', CANCELLED: 'Cancelado' }

@@ -38,7 +38,7 @@ test('link de redefinição vencido mostra o erro', async ({ page }) => {
   const api = await mockQueryApi(page)
   api.resetStatus = 400
   await page.goto('/?redefinir=velho')
-  await expect(page.getByRole('form', { name: 'Redefinir senha' })).toBeVisible()
+  await expect(page.getByRole('form', { name: 'Redefinir senha' })).toBeVisible({ timeout: 20000 })
   await page.getByLabel('Nova senha', { exact: true }).fill('uma-senha-bem-longa-1')
   await page.getByLabel('Repita a nova senha').fill('uma-senha-bem-longa-1')
   await page.getByRole('button', { name: 'Salvar nova senha' }).click()

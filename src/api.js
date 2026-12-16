@@ -165,7 +165,10 @@ export const getOrderDelivery = (storeId, orderId, { signal } = {}) => request(o
 export const scheduleDelivery = (storeId, orderId, delivery) => post(orderDeliveryPath(storeId, orderId), delivery)
 export const updateDelivery = (storeId, orderId, delivery) => post(`${orderDeliveryPath(storeId, orderId)}/update`, delivery)
 export const deliverDelivery = (storeId, orderId, version) => post(`${orderDeliveryPath(storeId, orderId)}/deliver`, { version })
-export const assembleDelivery = (storeId, orderId, version) => post(`${orderDeliveryPath(storeId, orderId)}/assemble`, { version })
+export const getOrderServices = (storeId, orderId, { signal } = {}) =>
+  request(`${deliveryBase(storeId)}/orders/${encodeURIComponent(orderId)}/services`, { signal })
+export const addOrderService = (storeId, orderId, service) =>
+  post(`${deliveryBase(storeId)}/orders/${encodeURIComponent(orderId)}/services`, service)
 
 const reportsBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
 export const getReport = (storeId, kind, from, to, { salespersonId = '', signal } = {}) =>

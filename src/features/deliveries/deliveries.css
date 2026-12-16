@@ -10,3 +10,10 @@
 .deliveries-list { list-style: none; padding: 0; margin: 0; }
 .delivery-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--b-dfe7df); }
 .delivery-main { display: grid; gap: 4px; }
+.order-service-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; }
+.order-service { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--b-dfe7df); border-radius: 10px; }
+.order-service-info { display: grid; gap: 4px; min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.order-service-info span { font-size: 13px; opacity: .8; }
+.order-service-actions, .order-service-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.order-service-actions select, .order-service-actions input, .order-service-add select { min-width: 0; flex: 1 1 150px; }
+.order-service-add { margin-top: 8px; }

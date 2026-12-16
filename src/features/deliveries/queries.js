@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, assembleDelivery, deliverDelivery, getAssemblers, getDeliveries, getOrderDelivery, scheduleDelivery, updateDelivery } from '../../api'
+import { addOrderService, ApiError, assignService, completeService, deliverDelivery, getAssemblers, getOrderServices, getDeliveries, getOrderDelivery, scheduleDelivery, updateDelivery } from '../../api'
 import { sessionKey } from '../../queries'
 
 const currentUser = (client, userId) => Boolean(userId) && client.getQueryData(sessionKey)?.id === userId
@@ -46,12 +46,42 @@ export function useDeliveryAction(userId, storeId) {
     mutationFn: ({ action, orderId, version, body }) => {
       if (action === 'schedule') return scheduleDelivery(storeId, orderId, body)
       if (action === 'update') return updateDelivery(storeId, orderId, { ...body, version })
-      if (action === 'deliver') return deliverDelivery(storeId, orderId, version)
-      return assembleDelivery(storeId, orderId, version)
+      return deliverDelivery(storeId, orderId, version)
     },
     onSuccess: (delivery) => {
       client.setQueryData(orderDeliveryKey(userId, storeId, delivery.orderId), delivery)
       return client.invalidateQueries({ queryKey: deliveriesKey(userId, storeId) })
     },
+  })
+}
+
+const orderServicesKey = (userId, storeId, orderId) => ['order-services', userId, storeId, orderId]
+
+export function useOrderServices(userId, storeId, orderId) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: orderServicesKey(userId, storeId, orderId),
+    queryFn: ({ signal }) => getOrderServices(storeId, orderId, { signal }),
+    enabled: () => Boolean(orderId) && currentUser(client, userId),
+    staleTime: 0,
+  })
+}
+
+// O status da entrega e derivado dos servicos, entao tudo e recarregado junto.
+export function useOrderServiceAction(userId, storeId, orderId) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ action, id, ...body }) => {
+      if (action === 'add') return addOrderService(storeId, orderId, body)
+      if (action === 'assign') return assignService(storeId, id, body)
+      return completeService(storeId, id, body.version)
+    },
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: orderServicesKey(userId, storeId, orderId) }),
+      client.invalidateQueries({ queryKey: orderDeliveryKey(userId, storeId, orderId) }),
+      client.invalidateQueries({ queryKey: deliveriesKey(userId, storeId) }),
+      client.invalidateQueries({ queryKey: ['services', userId, storeId] }),
+      client.invalidateQueries({ queryKey: ['services-report', userId, storeId] }),
+    ]),
   })
 }

@@ -346,6 +346,9 @@ export async function mockQueryApi(page, { user = null } = {}) {
         const provider = state.assemblers.find(item => item.id === body.providerId)
         Object.assign(job, { providerId: body.providerId, providerName: provider?.name ?? null, scheduledDate: body.scheduledDate ?? null, version: job.version + 1 })
       } else if (step === 'complete') {
+        const parent = state.orderDeliveries[job.orderId]
+        if (parent?.status === 'SCHEDULED') return respond(409, { message: 'Baixe a entrega antes de concluir o servico.' })
+        if (parent) Object.assign(parent, { assemblyStatus: 'DONE', servicesDone: parent.servicesTotal })
         Object.assign(job, { status: 'DONE', completedAt: '2030-03-05T15:00:00Z', baseAmount: '1360.00', commissionRate: '6.50',
           commissionAmount: '88.40', version: job.version + 1 })
       } else Object.assign(job, { status: 'CANCELLED', version: job.version + 1 })
@@ -393,29 +396,44 @@ export async function mockQueryApi(page, { user = null } = {}) {
       const status = url.searchParams.get('status')
       return respond(200, slice(Object.values(state.orderDeliveries).filter(item => !status || item.status === status)))
     }
-    const deliveryRoute = path.match(/^\/api\/stores\/([^/]+)\/orders\/([^/]+)\/delivery(?:\/(update|deliver|assemble))?$/)
+    const deliveryRoute = path.match(/^\/api\/stores\/([^/]+)\/orders\/([^/]+)\/delivery(?:\/(update|deliver))?$/)
     if (deliveryRoute) {
       const [, storeId, orderId, step] = deliveryRoute
       const current = state.orderDeliveries[orderId]
       if (method === 'GET') return current ? respond(200, current) : respond(404, { message: 'Entrega nao encontrada.' })
       if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
       const body = request.postDataJSON()
-      const assembler = state.assemblers.find(item => item.id === body.assemblerId)
       const address = state.addresses.find(item => item.id === body.addressId)
       if (!step || step === 'update') {
         if (step === 'update' && (!current || body.version !== current.version)) return respond(409, { message: 'Entrega alterada em outra operacao.' })
         const saved = { orderId, storeId, status: 'SCHEDULED', scheduledDate: body.scheduledDate, notes: body.notes ?? null,
           street: address?.street ?? null, number: address?.number ?? null, city: address?.city ?? null,
-          assemblyStatus: body.assemblyRequired ? 'PENDING' : 'NONE', assemblyDate: body.assemblyDate ?? null,
-          assemblerId: assembler?.id ?? null, assemblerName: assembler?.name ?? null, version: current ? current.version + 1 : 0,
+          assemblyStatus: current?.assemblyStatus ?? 'NONE', servicesTotal: current?.servicesTotal ?? 0, servicesDone: 0,
+          assemblyDate: null, assemblerName: null, version: current ? current.version + 1 : 0,
           customerName: state.customers[0]?.name ?? null, orderTotal: '100.00' }
         state.orderDeliveries[orderId] = saved
         return respond(200, saved)
       }
       if (!current) return respond(404, { message: 'Entrega nao encontrada.' })
       if (step === 'deliver') Object.assign(current, { status: 'DELIVERED', version: current.version + 1 })
-      if (step === 'assemble') Object.assign(current, { assemblyStatus: 'DONE', version: current.version + 1 })
       return respond(200, current)
+    }
+    const orderServices = path.match(/^\/api\/stores\/[^/]+\/orders\/([^/]+)\/services$/)
+    if (orderServices) {
+      const orderId = orderServices[1]
+      if (method === 'GET') return respond(200, state.services.filter(item => item.orderId === orderId))
+      if (request.headers()['x-csrf-token'] !== 'test-csrf') return respond(403, { message: 'CSRF ausente.' })
+      const body = request.postDataJSON()
+      if (state.services.some(item => item.orderId === orderId && item.productId === body.productId && item.typeId === body.serviceTypeId && item.status !== 'CANCELLED')) {
+        return respond(409, { message: 'O produto nao esta nesta venda ou ja tem este servico.' })
+      }
+      const type = state.serviceTypes?.find(item => item.id === body.serviceTypeId)
+      const job = { id: `job-${state.services.length + 1}`, orderId, productId: body.productId, productName: 'Outro Norte', typeId: body.serviceTypeId,
+        typeName: type?.name ?? 'Montagem', status: 'OPEN', providerId: null, providerName: null, scheduledDate: null, version: 0 }
+      state.services.push(job)
+      const parent = state.orderDeliveries[orderId]
+      if (parent) Object.assign(parent, { assemblyStatus: 'PENDING', servicesTotal: (parent.servicesTotal ?? 0) + 1 })
+      return respond(201, job)
     }
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/reports\/cash-closing$/.test(path)) {
       const day = url.searchParams.get('date')

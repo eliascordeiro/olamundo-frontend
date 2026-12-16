@@ -24,28 +24,44 @@ async function confirmedOrder(page) {
   await expect(page.getByText('Estoque baixado.', { exact: false })).toBeVisible()
 }
 
-test('venda confirmado agenda entrega com montagem e depois baixa entrega e montagem', async ({ page }) => {
+test('venda confirmada agenda a entrega e conclui o serviço de montagem depois da baixa', async ({ page }) => {
   const api = await setup(page)
+  api.serviceTypes = [{ id: 't-1', name: 'Montagem', active: true, version: 0 }, { id: 't-2', name: 'Instalação', active: false, version: 0 }]
   await confirmedOrder(page)
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Data da entrega').fill('2030-03-10')
   await dialog.getByRole('combobox', { name: 'Endereço de entrega' }).selectOption('ad-1')
-  await dialog.getByLabel('Tem montagem').check()
-  await expect(dialog.getByRole('option', { name: 'Montador Inativo' })).toHaveCount(0)
-  await dialog.getByLabel('Data da montagem').fill('2030-03-12')
-  await dialog.getByRole('combobox', { name: 'Montador' }).selectOption('a-1')
+  await expect(dialog.getByLabel('Tem montagem')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Agendar entrega', exact: true }).click()
   await expect(dialog.getByText('Agendada · 10/03/2030', { exact: false })).toBeVisible()
   await expect(dialog.getByText('Rua da Obra, 99', { exact: false })).toBeVisible()
   const write = api.calls.find(call => call.method === 'POST' && call.path.endsWith('/delivery'))
   expect(write.headers['x-csrf-token']).toBe('test-csrf')
-  expect(write.body).toEqual({ scheduledDate: '2030-03-10', addressId: 'ad-1', assemblyRequired: true,
-    assemblyDate: '2030-03-12', assemblerId: 'a-1' })
+  expect(write.body).toEqual({ scheduledDate: '2030-03-10', addressId: 'ad-1' })
+
+  const services = dialog.getByRole('region', { name: 'Serviços da venda' })
+  await expect(services).toContainText('Nenhum serviço nesta venda')
+  await expect(services.getByRole('option', { name: 'Instalação' })).toHaveCount(0)
+  await services.getByRole('button', { name: '+ Incluir serviço' }).click()
+  await expect(services.getByRole('alert')).toContainText('Escolha o produto e o serviço.')
+  await services.getByRole('combobox', { name: 'Produto do serviço' }).selectOption({ label: 'Outro Norte' })
+  await services.getByRole('combobox', { name: 'Tipo de serviço' }).selectOption('t-1')
+  await services.getByRole('button', { name: '+ Incluir serviço' }).click()
+  await expect(services).toContainText('Outro Norte — Montagem')
+  await expect(services.getByRole('button', { name: 'Concluir Outro Norte — Montagem' })).toBeDisabled()
+
+  await services.getByRole('combobox', { name: 'Prestador de Outro Norte — Montagem' }).selectOption('a-1')
+  await services.getByLabel('Data de Outro Norte — Montagem').fill('2030-03-12')
+  await services.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(services).toContainText('Montador Um')
+  await services.getByRole('button', { name: 'Concluir Outro Norte — Montagem' }).click()
+  await expect(services.getByRole('alert')).toContainText('Baixe a entrega antes de concluir o servico.')
 
   await dialog.getByRole('button', { name: 'Marcar como entregue', exact: true }).click()
   await expect(dialog.getByText('Entregue · 10/03/2030', { exact: false })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Concluir montagem', exact: true }).click()
-  await expect(dialog.getByText('Montagem concluída', { exact: false })).toBeVisible()
+  await services.getByRole('button', { name: 'Concluir Outro Norte — Montagem' }).click()
+  await expect(services).toContainText('Concluído')
+  expect(api.calls.some(call => call.path.endsWith('/delivery/assemble'))).toBe(false)
 })
 
 test('data obrigatoria e conflito de versao aparecem sem perder o formulario', async ({ page }) => {

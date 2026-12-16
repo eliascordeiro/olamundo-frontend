@@ -29,14 +29,12 @@ function Row({ userId, store, delivery, canWrite }) {
       <strong>{label}</strong>
       <span>{deliveryStatusNames[delivery.status]} · {isoDate(delivery.scheduledDate)} · Venda {delivery.orderId.slice(0, 8)} · {money(delivery.orderTotal)}</span>
       <span>{addressLine(delivery)}</span>
-      <span>{assemblyStatusNames[delivery.assemblyStatus]}{delivery.assemblerName && ` · ${delivery.assemblerName}`}
-        {delivery.assemblyDate && ` · ${isoDate(delivery.assemblyDate)}`}</span>
+      {delivery.servicesTotal > 0 && <span>{assemblyStatusNames[delivery.assemblyStatus]} ({delivery.servicesDone}/{delivery.servicesTotal})
+        {delivery.assemblerName && ` · ${delivery.assemblerName}`}{delivery.assemblyDate && ` · ${isoDate(delivery.assemblyDate)}`}</span>}
     </div>
     {canWrite && <div className="flow-actions">
       {delivery.status === 'SCHEDULED' && <button type="button" className="primary-button" disabled={action.isPending}
         aria-label={`Marcar entrega de ${label} como entregue`} onClick={() => run('deliver', 'Entrega baixada.')}>Marcar entregue</button>}
-      {delivery.status === 'DELIVERED' && delivery.assemblyStatus === 'PENDING' && <button type="button" className="secondary-button"
-        disabled={action.isPending} aria-label={`Concluir montagem de ${label}`} onClick={() => run('assemble', 'Montagem concluída.')}>Concluir montagem</button>}
     </div>}
     {error && <div className="alert alert-error flow-card-extra" role="alert">{error}</div>}
   </li>
@@ -50,7 +48,7 @@ export default function DeliveriesPanel({ userId, store }) {
 
   return <section className="deliveries-panel" aria-label={`Entregas de ${store.name}`}>
     <div className="catalog-heading">
-      <div><span className="section-eyebrow">ENTREGA E MONTAGEM</span><h2>Entregas</h2>
+      <div><span className="section-eyebrow">ENTREGA E SERVIÇOS</span><h2>Entregas</h2>
         <p>Agende pela venda confirmada (em Vendas). Aqui você acompanha e dá baixa, em ordem de data.</p></div>
     </div>
     <FlowToolbar>
