@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useCreateProduct, useCreateStore, usePriceHistory, useProducts, useStore, useStores, useUpdateProduct } from './queries'
 import { useProductGroups } from '../groups/queries'
 import StockPanel from '../inventory/StockPanel'
@@ -155,9 +155,20 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   const [selectedOrderId, setSelectedOrderId] = useState('')
   const [orderError, setOrderError] = useState('')
   const [search, setSearch] = useState('')
+  const [term, setTerm] = useState('')
   const draft = useOrderDraft(userId, store.id)
   const creation = useCreateOrder(userId, store.id)
-  const products = useProducts(userId, store.id, page)
+  const products = useProducts(userId, store.id, page, term)
+
+  // A busca vai ao servidor (todos os produtos da loja) depois de uma pausa na digitação.
+  useEffect(() => {
+    if (search.trim() === term) return undefined
+    const timer = window.setTimeout(() => {
+      setTerm(search.trim())
+      setPage(0)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [search, term])
   const canCreate = store.role === 'OWNER' || store.role === 'MANAGER'
 
   function showStock(product) {
@@ -182,28 +193,25 @@ function ProductCatalog({ userId, store, section, onSectionChange }) {
   function pagination(label) {
     return <nav className="catalog-pagination" aria-label={`Páginas de ${label}`}>
       <button type="button" className="secondary-button" disabled={page === 0 || products.isFetching}
-        onClick={() => { setSearch(''); setPage((current) => current - 1) }}>Página anterior</button>
+        onClick={() => setPage((current) => current - 1)}>Página anterior</button>
       <span>Página {page + 1}</span>
       <button type="button" className="secondary-button"
         disabled={products.isError || !products.data?.hasNext || products.isFetching}
-        onClick={() => { setSearch(''); setPage((current) => current + 1) }}>Próxima página</button>
+        onClick={() => setPage((current) => current + 1)}>Próxima página</button>
     </nav>
   }
 
   function productList(label, action) {
     if (products.isPending) return <p role="status">Carregando produtos...</p>
     if (products.isError) return <QueryError query={products} label="Não foi possível carregar os produtos" />
-    if (products.data.content.length === 0) return <p className="flow-empty">Nenhum produto nesta página.</p>
-    const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
-    const term = normalize(search.trim())
-    const visibleProducts = products.data.content.filter(product => normalize(`${product.name} ${product.sku}`).includes(term))
     return <>
       <div className="product-toolbar"><label className="product-search">
-        Buscar nesta página<input type="search" value={search} maxLength={120} placeholder="Nome do produto ou SKU"
+        Buscar produto<input type="search" value={search} maxLength={100} placeholder="Nome do produto ou SKU"
           onChange={event => setSearch(event.target.value)} />
-      </label><p className="catalog-hint">Busca somente nos {products.data.content.length} produtos desta página. Use a paginação para consultar os demais.</p></div>
-      {visibleProducts.length === 0 && <p className="flow-empty" role="status">Nenhum produto encontrado nesta página. Ajuste a busca ou consulte outra página.</p>}
-      <ul className="product-list" aria-label={label}>{visibleProducts.map((product) =>
+      </label><p className="catalog-hint">Busca em todos os produtos da loja, sem diferenciar acentos. Use várias palavras para refinar.</p></div>
+      {products.data.content.length === 0 && <p className="flow-empty" role="status">{term
+        ? `Nenhum produto encontrado para “${term}”.` : 'Nenhum produto nesta página.'}</p>}
+      <ul className="product-list" aria-label={label}>{products.data.content.map((product) =>
       <li key={product.id}>
         <span className="product-tile-icon" aria-hidden="true"><Icon name="products" size={24} /></span>
         <div className="product-info"><h3>{product.name}</h3><span className="catalog-hint">SKU: {product.sku}{product.ncm ? ` · NCM ${product.ncm}` : ''}{product.groupName ? ` · ${product.groupName}${product.subgroupName ? ` / ${product.subgroupName}` : ''}` : ''}</span>

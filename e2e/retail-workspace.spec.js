@@ -46,25 +46,29 @@ test('varejo mantém a venda e os valores reais ao navegar pelo futuro fluxo de 
   await expect(page.getByText('Total da venda:')).toContainText('R$ 3.799,80')
 })
 
-test('busca por nome sem acentos e SKU preserva escopo e explica a paginação', async ({ page }) => {
+test('busca do catálogo consulta toda a loja (sem acento, várias palavras) e não vaza para outra loja', async ({ page }) => {
   const api = await setup(page)
   api.products.north.push(...Array.from({ length: 19 }, (_, index) => ({
     id: `other-${index}`, name: `Mesa ${index}`, sku: `M-${index}`, price: '100.00',
   })))
   await page.reload()
   await page.getByLabel('Loja ativa').selectOption('north')
-  const search = page.getByRole('searchbox', { name: 'Buscar nesta página', exact: true })
+  const search = page.getByRole('searchbox', { name: 'Buscar produto', exact: true })
   await search.fill('sofa')
   await expect(page.getByRole('heading', { name: 'Sofá retrátil', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Refrigerador duplex', exact: true })).toBeHidden()
+  await search.fill('retratil sofa')
+  await expect(page.getByRole('heading', { name: 'Sofá retrátil', exact: true })).toBeVisible()
   await search.fill('001.0001')
   await expect(page.getByRole('heading', { name: 'Sofá retrátil', exact: true })).toBeVisible()
+  // "Mesa 18" está na 2ª página sem filtro, mas a busca encontra no servidor.
   await search.fill('Mesa 18')
-  await expect(page.getByText('Nenhum produto encontrado nesta página.', { exact: false })).toBeVisible()
-  await expect(page.getByText('Busca somente nos 20 produtos desta página.', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: 'Próxima página', exact: true }).click()
-  await expect(search).toHaveValue('')
   await expect(page.getByRole('heading', { name: 'Mesa 18', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sofá retrátil', exact: true })).toBeHidden()
+  await search.fill('xyz inexistente')
+  await expect(page.getByText('Nenhum produto encontrado para “xyz inexistente”.')).toBeVisible()
+  await search.fill('')
+  await expect(page.getByRole('heading', { name: 'Sofá retrátil', exact: true })).toBeVisible()
   await page.getByLabel('Loja ativa').selectOption('south')
   await expect(search).toHaveValue('')
   await expect(page.getByRole('heading', { name: 'Fogão 4 bocas', exact: true })).toBeVisible()

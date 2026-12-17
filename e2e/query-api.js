@@ -661,9 +661,10 @@ export async function mockQueryApi(page, { user = null } = {}) {
       }
       if (method === 'GET' && !isProducts) return respond(200, store)
       if (method === 'GET' && isProducts) {
-        const term = (url.searchParams.get('q') ?? '').toLowerCase()
-        const snapshot = slice((state.products[storeId] ?? []).filter(item => !term
-          || item.name.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)))
+        const plain = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        const words = plain(url.searchParams.get('q') ?? '').split(/\s+/).filter(Boolean)
+        const snapshot = slice((state.products[storeId] ?? []).filter(item =>
+          words.every(word => plain(item.name).includes(word) || plain(item.sku).includes(word))))
         if (state.holdProducts[storeId]) await state.holdProducts[storeId]
         if (state.productStatus[storeId]) {
           return respond(state.productStatus[storeId], { message: 'Falha ao carregar produtos.' })

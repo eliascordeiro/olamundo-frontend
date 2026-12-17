@@ -40,12 +40,13 @@ export function useStore(userId, storeId) {
   })
 }
 
-export function useProducts(userId, storeId, page) {
+export function useProducts(userId, storeId, page, q = '') {
   const client = useQueryClient()
   return useQuery({
-    queryKey: [...productsKey(userId, storeId), { page, size: 20 }],
-    queryFn: ({ signal }) => getProducts(storeId, { page, signal }),
+    queryKey: [...productsKey(userId, storeId), { page, size: 20, q }],
+    queryFn: ({ signal }) => getProducts(storeId, { page, q, signal }),
     enabled: () => Boolean(storeId) && isCurrentUser(client, userId),
+    placeholderData: previous => previous,
   })
 }
 
