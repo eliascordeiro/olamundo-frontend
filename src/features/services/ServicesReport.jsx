@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import PrintDocument from '../../components/PrintDocument'
 import QueryError from '../../components/QueryError'
 import { FlowField, FlowToolbar } from '../../components/flow'
 import { useAssemblers } from '../deliveries/queries'
@@ -28,6 +29,26 @@ export default function ServicesReport({ userId, store }) {
     return groups
   }, {}))
   const total = key => rows.reduce((sum, row) => sum + serverCents(row[key]), 0n)
+  const [printing, setPrinting] = useState(false)
+  const closePrint = useCallback(() => setPrinting(false), [])
+  const tables = () => <>
+    <div className="report-table-wrap"><table className="report-table report-detail">
+      <caption className="sr-only">Comissão por prestador</caption>
+      <thead><tr><th scope="col">Prestador</th><th scope="col">Serviços</th><th scope="col">Base</th><th scope="col">Comissão</th></tr></thead>
+      <tbody>{byProvider.map(entry => <tr key={entry.name}><td>{entry.name}</td><td>{entry.count}</td><td>{fromCents(entry.base)}</td>
+        <td>{fromCents(entry.commission)}</td></tr>)}</tbody>
+      <tfoot><tr><td>Total</td><td>{rows.length}</td><td>{fromCents(total('baseAmount'))}</td><td>{fromCents(total('commissionAmount'))}</td></tr></tfoot>
+    </table></div>
+    <div className="report-table-wrap"><table className="report-table report-detail">
+      <caption className="sr-only">Serviços concluídos</caption>
+      <thead><tr><th scope="col">Concluído</th><th scope="col">Serviço</th><th scope="col">Venda</th><th scope="col">Cliente</th><th scope="col">Prestador</th>
+        <th scope="col">Base</th><th scope="col">Taxa</th><th scope="col">Comissão</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id}><td>{isoDate(doneDay(row.completedAt))}</td>
+        <td>{row.typeName} · {row.productName}<small className="report-sub">{row.quantity} un · SKU {row.sku}</small></td>
+        <td>#{row.orderNumber}</td><td>{row.customerName ?? 'Consumidor final'}</td><td>{row.providerName}</td>
+        <td>{money(row.baseAmount)}</td><td>{row.commissionRate}%</td><td>{money(row.commissionAmount)}</td></tr>)}</tbody>
+    </table></div>
+  </>
 
   return <>
     <FlowToolbar>
@@ -43,22 +64,14 @@ export default function ServicesReport({ userId, store }) {
         : report.isError && !report.data ? <QueryError query={report} label="Não foi possível carregar o relatório" />
           : rows.length === 0 ? <p className="flow-empty">Nenhum serviço concluído neste período.</p>
             : <>
-              <div className="report-table-wrap"><table className="report-table report-detail">
-                <caption className="sr-only">Comissão por prestador</caption>
-                <thead><tr><th scope="col">Prestador</th><th scope="col">Serviços</th><th scope="col">Base</th><th scope="col">Comissão</th></tr></thead>
-                <tbody>{byProvider.map(entry => <tr key={entry.name}><td>{entry.name}</td><td>{entry.count}</td><td>{fromCents(entry.base)}</td>
-                  <td>{fromCents(entry.commission)}</td></tr>)}</tbody>
-                <tfoot><tr><td>Total</td><td>{rows.length}</td><td>{fromCents(total('baseAmount'))}</td><td>{fromCents(total('commissionAmount'))}</td></tr></tfoot>
-              </table></div>
-              <div className="report-table-wrap"><table className="report-table report-detail">
-                <caption className="sr-only">Serviços concluídos</caption>
-                <thead><tr><th scope="col">Concluído</th><th scope="col">Serviço</th><th scope="col">Venda</th><th scope="col">Cliente</th><th scope="col">Prestador</th>
-                  <th scope="col">Base</th><th scope="col">Taxa</th><th scope="col">Comissão</th></tr></thead>
-                <tbody>{rows.map(row => <tr key={row.id}><td>{isoDate(doneDay(row.completedAt))}</td>
-                  <td>{row.typeName} · {row.productName}<small className="report-sub">{row.quantity} un · SKU {row.sku}</small></td>
-                  <td>#{row.orderNumber}</td><td>{row.customerName ?? 'Consumidor final'}</td><td>{row.providerName}</td>
-                  <td>{money(row.baseAmount)}</td><td>{row.commissionRate}%</td><td>{money(row.commissionAmount)}</td></tr>)}</tbody>
-              </table></div>
+              <div className="flow-actions flow-batch">
+                <button type="button" className="secondary-button" onClick={() => setPrinting(true)}>Imprimir relatório</button>
+              </div>
+              {tables()}
+              {printing && <PrintDocument userId={userId} store={store} title="Serviços concluídos" onDone={closePrint}>
+                <p className="print-note">Período: {isoDate(from)} a {isoDate(to)}</p>
+                {tables()}
+              </PrintDocument>}
             </>}
   </>
 }

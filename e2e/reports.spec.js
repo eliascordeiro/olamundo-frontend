@@ -91,6 +91,21 @@ test('gerente nao ve relatorio entre lojas e colaborador so ve aviso', async ({ 
   await page.getByLabel('Loja ativa').selectOption('north')
 })
 
+test('gráfico soma as vendas por mês e o balanço usa a tabela calculada no servidor', async ({ page }) => {
+  await setup(page)
+  await page.route('**/api/stores/north/reports/tables/stock-balance**', route => route.fulfill({ json: {
+    columns: [{ label: 'Código', type: 'text' }, { label: 'Saldo', type: 'number' }, { label: 'Saldo a custo', type: 'money' }],
+    rows: [['S1', 3, '120.00']], totals: [null, 3, '120.00'], note: null,
+  } }))
+  await page.getByRole('combobox', { name: 'Relatório' }).selectOption('chart')
+  await page.getByLabel('Ano').fill('2030')
+  const chart = page.getByRole('figure', { name: 'Vendas por mês de 2030' })
+  await expect(chart.getByRole('listitem').nth(2)).toContainText('R$ 390,00')
+  await page.getByRole('combobox', { name: 'Relatório' }).selectOption('stock-balance')
+  await expect(page.getByRole('table')).toContainText('R$ 120,00')
+  await expect(page.getByRole('table').getByRole('row').last()).toContainText('Total')
+})
+
 test('colaborador nao consulta relatorios', async ({ page }) => {
   const api = await setup(page, 'STAFF')
   await expect(page.getByText('disponíveis para proprietários e gerentes', { exact: false })).toBeVisible()

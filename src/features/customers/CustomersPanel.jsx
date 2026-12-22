@@ -8,6 +8,7 @@ import QueryError from '../../components/QueryError'
 import { useCreateCustomer, useCustomer, useCustomers, useSaveCustomer } from './queries'
 import { formatDocument } from './format'
 import DeliveryAddresses from './DeliveryAddresses'
+import PurchaseHistory from './PurchaseHistory'
 import './customers.css'
 import { cepAware } from '../../cep'
 
@@ -119,7 +120,8 @@ function CustomerEditor({ userId, storeId, customer, onSaved, onRefresh, refresh
   </form>
 }
 
-function SelectedCustomer({ userId, storeId, id }) {
+function SelectedCustomer({ userId, store, id }) {
+  const storeId = store.id
   const query = useCustomer(userId, storeId, id)
   const [revision, setRevision] = useState(0)
   const notify = useToast()
@@ -135,6 +137,7 @@ function SelectedCustomer({ userId, storeId, id }) {
         : <CustomerEditor key={`${id}:${revision}`} userId={userId} storeId={storeId} customer={query.data}
           onSaved={notify} onRefresh={refresh} refreshing={query.isFetching} />}
     {query.data && <DeliveryAddresses userId={userId} storeId={storeId} customerId={id} />}
+    {query.data && <PurchaseHistory userId={userId} store={store} customerId={id} name={query.data.name} />}
   </section>
 }
 
@@ -187,7 +190,7 @@ export default function CustomersPanel({ userId, store }) {
           </nav>
         </>}
     {selectedId && <Modal title="Cliente" onClose={() => setSelectedId('')}>
-      <SelectedCustomer key={selectedId} userId={userId} storeId={store.id} id={selectedId} /></Modal>}
+      <SelectedCustomer key={selectedId} userId={userId} store={store} id={selectedId} /></Modal>}
     {creating && <Modal title="Novo cliente" onClose={() => setCreating(false)}>
       <NewCustomer userId={userId} storeId={store.id} onCreated={(customer) => {
         notify(`Cliente ${customer.name} cadastrado.`)

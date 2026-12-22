@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getCommissionRates, getReport, setCommissionRate } from '../../api'
+import { getCommissionRates, getReport, getTableReport, setCommissionRate } from '../../api'
 import { sessionKey } from '../../queries'
 
 const currentUser = (client, userId) => Boolean(userId) && client.getQueryData(sessionKey)?.id === userId
@@ -11,6 +11,16 @@ export function useReport(userId, storeId, kind, from, to, enabled, salespersonI
     queryKey: ['report', userId, storeId, kind, from, to, salespersonId],
     queryFn: ({ signal }) => getReport(storeId, kind, from, to, { salespersonId, signal }),
     enabled: () => enabled && Boolean(from) && Boolean(to) && currentUser(client, userId),
+    staleTime: 0,
+  })
+}
+
+export function useTableReport(userId, storeId, kind, params, enabled) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['table-report', userId, storeId, kind, params],
+    queryFn: ({ signal }) => getTableReport(storeId, kind, params, { signal }),
+    enabled: () => enabled && currentUser(client, userId),
     staleTime: 0,
   })
 }

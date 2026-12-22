@@ -5,7 +5,9 @@ import QueryError from '../../components/QueryError'
 import { useToast } from '../../components/toastContext'
 import { fromCents, isoDate, money, serverCents } from '../payments/format'
 import { useSellers } from '../orders/queries'
-import { useCommissionRates, useReport, useSetCommissionRate } from './queries'
+import { useCommissionRates, useReport, useSetCommissionRate, useTableReport } from './queries'
+import MonthlyChart from './MonthlyChart'
+import TableReportView from './TableReportView'
 import './reports.css'
 
 const zoneDay = date => date.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
@@ -18,7 +20,18 @@ const kinds = {
   'commission-by-group': 'Comissão por grupo (MK)',
   payments: 'Formas de pagamento',
   'by-store': 'Vendas por loja (todas as lojas)',
-  rates: 'Taxas de comissão',
+}
+
+// Relatórios em formato de tabela, calculados no servidor.
+const tableKinds = {
+  'markup-by-day': 'MK por dia',
+  'markup-by-store': 'MK por loja (todas as lojas)',
+  'by-product': 'Vendas por produto',
+  'stock-balance': 'Balanço de estoque',
+  'product-history': 'Histórico do produto',
+  purchases: 'Compras no período',
+  'payables-open': 'Contas a pagar em aberto (por vencimento)',
+  'payables-paid': 'Contas pagas (por data de pagamento)',
 }
 
 const percent = value => value == null ? '—' : `${String(value).replace('.', ',')}%`
@@ -146,13 +159,35 @@ export default function ReportsPanel({ userId, store }) {
   const [salespersonId, setSalespersonId] = useState('')
   const [from, setFrom] = useState(monthStart)
   const [to, setTo] = useState(() => zoneDay(new Date()))
+  const [year, setYear] = useState(() => zoneDay(new Date()).slice(0, 4))
+  const [sku, setSku] = useState('')
+  const [allStores, setAllStores] = useState(false)
+  const [withBalance, setWithBalance] = useState(true)
   const [printing, setPrinting] = useState(false)
   const closePrint = useCallback(() => setPrinting(false), [])
-  const isReport = kind !== 'rates'
+
+  const chart = kind === 'chart'
+  const tabular = kind in tableKinds
+  const rates = kind === 'rates'
+  const usesPeriod = !rates && !chart && kind !== 'stock-balance'
   const bySeller = kind === 'commission-detail' || kind === 'commission-by-group'
+  const code = sku.trim().toUpperCase()
+  const params = kind === 'stock-balance' ? { allStores, withBalance }
+    : kind === 'product-history' ? { from, to, sku: code, allStores } : { from, to }
+  const yearOk = /^\d{4}$/.test(year)
+  const missing = usesPeriod && (!from || !to) ? 'Informe o período.'
+    : kind === 'product-history' && !code ? 'Informe o código do produto.'
+      : chart && !yearOk ? 'Informe o ano com 4 dígitos.' : ''
+
   const sellers = useSellers(userId, store.id, canRead && bySeller)
-  const report = useReport(userId, store.id, kind, from, to, canRead && isReport, bySeller ? salespersonId : '')
-  const available = Object.entries(kinds).filter(([key]) => key !== 'by-store' || store.role === 'OWNER')
+  const sales = useReport(userId, store.id, chart ? 'by-day' : kind, chart ? `${year}-01-01` : from,
+    chart ? `${year}-12-31` : to, canRead && !rates && !tabular && !missing, bySeller ? salespersonId : '')
+  const table = useTableReport(userId, store.id, kind, params, canRead && tabular && !missing)
+  const report = tabular ? table : sales
+  const ownerOnly = ['by-store', 'markup-by-store']
+  const available = Object.entries({ ...kinds, ...tableKinds, chart: 'Gráfico de vendas por mês', rates: 'Taxas de comissão' })
+    .filter(([key]) => store.role === 'OWNER' || !ownerOnly.includes(key))
+  const title = available.find(([key]) => key === kind)?.[1]
 
   if (!canRead) {
     return <section className="reports-panel" aria-label="Relatórios">
@@ -161,38 +196,54 @@ export default function ReportsPanel({ userId, store }) {
     </section>
   }
 
-  const tables = { 'by-day': DayTable, 'by-salesperson': SellerTable, 'by-store': StoreTable, payments: PaymentTable,
+  const salesTables = { 'by-day': DayTable, 'by-salesperson': SellerTable, 'by-store': StoreTable, payments: PaymentTable,
     'commission-detail': CommissionDetailTable, 'commission-by-group': CommissionGroupTable }
-  const Report = tables[kind]
+  const Sales = salesTables[kind]
+  const empty = tabular ? report.data?.rows.length === 0 : report.data?.length === 0
+  const content = () => {
+    if (tabular) return <TableReportView report={report.data} caption={title} />
+    if (chart) return <MonthlyChart days={report.data} year={year} />
+    return <Sales rows={report.data} />
+  }
+  const period = usesPeriod ? `Período: ${isoDate(from)} a ${isoDate(to)}` : chart ? `Ano: ${year}` : ''
+
   return <section className="reports-panel" aria-label={`Relatórios de ${store.name}`}>
     <div className="catalog-heading">
-      <div><span className="section-eyebrow">VENDAS E COMISSÕES</span><h2>Relatórios</h2>
-        <p>Somente vendas confirmadas; vendas canceladas não entram. Dias no horário de Brasília.</p></div>
+      <div><span className="section-eyebrow">VENDAS, ESTOQUE E CONTAS</span><h2>Relatórios</h2>
+        <p>Vendas consideram apenas as confirmadas. Dias no horário de Brasília.</p></div>
     </div>
     <FlowToolbar>
       <FlowField label="Relatório"><select value={kind} onChange={event => setKind(event.target.value)}>
         {available.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></FlowField>
-      {isReport && <>
-        {bySeller && <FlowField label="Vendedor"><select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
-          <option value="">Todos os vendedores</option>
-          {(sellers.data ?? []).map(seller => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></FlowField>}
+      {bySeller && <FlowField label="Vendedor"><select value={salespersonId} onChange={event => setSalespersonId(event.target.value)}>
+        <option value="">Todos os vendedores</option>
+        {(sellers.data ?? []).map(seller => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></FlowField>}
+      {kind === 'product-history' && <FlowField label="Código do produto"><input type="search" maxLength={64} value={sku}
+        onChange={event => setSku(event.target.value)} /></FlowField>}
+      {usesPeriod && <>
         <FlowField label="De"><input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} /></FlowField>
         <FlowField label="Até"><input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></FlowField>
       </>}
+      {chart && <FlowField label="Ano"><input inputMode="numeric" maxLength={4} value={year}
+        onChange={event => setYear(event.target.value)} /></FlowField>}
     </FlowToolbar>
-    {!isReport ? <RatesPanel userId={userId} store={store} />
-      : !from || !to ? <p className="catalog-hint">Informe o período.</p>
+    {kind === 'stock-balance' && <label className="flow-select"><input type="checkbox" checked={withBalance}
+      onChange={event => setWithBalance(event.target.checked)} /> Somente produtos com saldo</label>}
+    {store.role === 'OWNER' && (kind === 'stock-balance' || kind === 'product-history') && <label className="flow-select">
+      <input type="checkbox" checked={allStores} onChange={event => setAllStores(event.target.checked)} /> Todas as lojas da empresa</label>}
+    {rates ? <RatesPanel userId={userId} store={store} />
+      : missing ? <p className="catalog-hint">{missing}</p>
         : report.isPending ? <p role="status">Carregando relatório...</p>
           : report.isError ? <QueryError query={report} label="Não foi possível carregar o relatório" />
-            : report.data.length === 0 ? <p className="flow-empty">Nenhuma venda confirmada neste período.</p>
+            : empty && !tabular && !chart ? <p className="flow-empty">Nenhuma venda confirmada neste período.</p>
               : <>
-                <div className="flow-actions flow-batch">
+                {!empty && <div className="flow-actions flow-batch">
                   <button type="button" className="secondary-button" onClick={() => setPrinting(true)}>Imprimir relatório</button>
-                </div>
-                <Report rows={report.data} />
-                {printing && <PrintDocument userId={userId} store={store} title={kinds[kind]} onDone={closePrint}>
-                  <p className="print-note">Período: {isoDate(from)} a {isoDate(to)}</p>
-                  <Report rows={report.data} />
+                </div>}
+                {content()}
+                {printing && <PrintDocument userId={userId} store={store} title={title} onDone={closePrint}>
+                  {period && <p className="print-note">{period}</p>}
+                  {content()}
                 </PrintDocument>}
               </>}
   </section>

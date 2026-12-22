@@ -18,3 +18,11 @@
 .report-detail td:nth-child(5) { white-space: normal; min-width: 260px; }
 .report-detail th:first-child, .report-detail td:first-child { white-space: nowrap; }
 .report-sub { display: block; color: var(--t-34463e); opacity: .7; }
+.report-generic th, .report-generic td { text-align: left; white-space: normal; min-width: 80px; }
+.report-generic th.num, .report-generic td.num { text-align: right; white-space: nowrap; }
+.monthly-chart { margin: 16px 0 0; }
+.monthly-chart ol { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.monthly-chart li { display: grid; grid-template-columns: 36px minmax(0, 1fr) 130px; gap: 10px; align-items: center; font-size: 13px; }
+.monthly-chart li b { text-align: right; white-space: nowrap; }
+.monthly-bar { height: 16px; border-radius: 4px; background: var(--g-f1f7f2); }
+.monthly-bar i { display: block; height: 100%; border-radius: 4px; background: #25614d; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -182,6 +182,10 @@ export const addOrderService = (storeId, orderId, service) =>
 const reportsBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
 export const getReport = (storeId, kind, from, to, { salespersonId = '', signal } = {}) =>
   request(`${reportsBase(storeId)}/reports/${kind}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${salespersonId ? `&salespersonId=${encodeURIComponent(salespersonId)}` : ''}`, { signal })
+export const getTableReport = (storeId, kind, params, { signal } = {}) =>
+  request(`${reportsBase(storeId)}/reports/tables/${kind}?${new URLSearchParams(params)}`, { signal })
+export const getCustomerHistory = (storeId, customerId, { signal } = {}) =>
+  request(`${reportsBase(storeId)}/customers/${encodeURIComponent(customerId)}/history`, { signal })
 export const getCashClosing = (storeId, date, { signal } = {}) =>
   request(`${reportsBase(storeId)}/reports/cash-closing?date=${encodeURIComponent(date)}`, { signal })
 export const getCommissionRates = (storeId, { signal } = {}) => request(`${reportsBase(storeId)}/commission-rates`, { signal })
