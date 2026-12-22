@@ -7,7 +7,7 @@ catalogo, estoque, pedidos internos por loja e logout.
 
 ## Desenvolvimento
 
-Inicie o backend na porta 8081 com o perfil `local`, MongoDB e PostgreSQL
+Inicie o backend na porta 8081 com o perfil `local` e o PostgreSQL
 disponiveis. Siga o README do backend para exportar a configuracao local.
 
 ```bash
@@ -32,9 +32,8 @@ O frontend usa `credentials: include` e solicita token CSRF antes de cada
 POST. Nao guarda senhas, identificadores de sessao ou JWT no localStorage.
 O cookie HttpOnly e administrado pelo backend e inacessivel ao JavaScript.
 Erros de rede e validacao sao exibidos; uma sessao expirada volta ao login.
-O mural de mensagens usado para testar MongoDB foi removido da interface e da
-API. Nenhuma requisicao de mensagens e feita. MongoDB continua obrigatorio no
-backend para usuarios e sessoes; nao remova o servico ou suas variaveis.
+O mural de mensagens usado para testes foi removido da interface e da
+API. Nenhuma requisicao de mensagens e feita.
 
 ## Dados remotos com React Query
 
@@ -264,7 +263,7 @@ npm test
 ```
 
 Os testes E2E iniciam o Vite automaticamente, mas exigem backend real disponivel
-em localhost:8081 e MongoDB/PostgreSQL de **testes**, sem dados reais. Eles criam contas
+em localhost:8081 e PostgreSQL de **testes**, sem dados reais. Eles criam contas
 `nexo-e2e-...@example.com`; descarte esse banco isolado ao terminar.
 Cobrem cadastro, login invalido, sessao apos reload, cookies, CSRF, ausencia do mural,
 logout e viewport movel. Nao rode contra producao.
