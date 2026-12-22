@@ -20,5 +20,6 @@ test('rejeita senha incorreta, protege API e não expõe credenciais no browser'
   expect(cookie.sameSite).toBe('Lax')
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({})
   await page.getByRole('button', { name: 'Sair', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Entrar no workspace' })).toBeVisible()
   expect((await page.request.get('/api/stores')).status()).toBe(401)
 })
