@@ -4,6 +4,7 @@ const groups = [
   ['Em qualquer tela', [
     [['Ctrl', 'K'], 'Ir para outra tela'],
     [['F2'], 'Buscar produto (abre Vendas se precisar)'],
+    [['F4'], 'Consultar estoque em todas as lojas'],
     [['/'], 'Ir para o campo de busca da tela'],
     [['?'], 'Mostrar esta ajuda'],
   ]],

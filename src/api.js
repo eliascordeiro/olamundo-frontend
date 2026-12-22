@@ -156,6 +156,13 @@ export const getPurchaseOrder = (storeId, id, { signal } = {}) => request(`${pur
 export const createPurchaseOrder = (storeId, order) => post(purchaseOrdersPath(storeId), order)
 export const cancelPurchaseOrder = (storeId, id, cancellation) => post(`${purchaseOrdersPath(storeId)}/${encodeURIComponent(id)}/cancel`, cancellation)
 
+export const lookupStock = (storeId, q, { signal } = {}) =>
+  request(`/api/stores/${encodeURIComponent(storeId)}/stock-lookup?q=${encodeURIComponent(q)}`, { signal })
+const priceAdjustmentsPath = (storeId) => `/api/stores/${encodeURIComponent(storeId)}/price-adjustments`
+export const previewPriceAdjustment = (storeId, params) =>
+  request(`${priceAdjustmentsPath(storeId)}/preview?${new URLSearchParams(params)}`)
+export const applyPriceAdjustment = (storeId, adjustment) => post(priceAdjustmentsPath(storeId), adjustment)
+
 const deliveryBase = (storeId) => `/api/stores/${encodeURIComponent(storeId)}`
 const orderDeliveryPath = (storeId, orderId) => `${deliveryBase(storeId)}/orders/${encodeURIComponent(orderId)}/delivery`
 export const getAssemblers = (storeId, { signal } = {}) => request(`${deliveryBase(storeId)}/assemblers`, { signal })

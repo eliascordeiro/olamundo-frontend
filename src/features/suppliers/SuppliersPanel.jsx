@@ -8,6 +8,7 @@ import QueryError from '../../components/QueryError'
 import { formatDocument } from '../customers/format'
 import { useCreateSupplier, useSaveSupplier, useSupplier, useSuppliers } from './queries'
 import '../customers/customers.css'
+import { cepAware } from '../../cep'
 
 const fields = [
   ['name', 'Nome do fornecedor', { required: true, minLength: 2, maxLength: 120 }],
@@ -58,8 +59,7 @@ function NewSupplier({ userId, storeId, onCreated }) {
   return <form className="customer-form" aria-label="Cadastrar fornecedor" onSubmit={submit}>
     <p className="catalog-hint">O fornecedor é da empresa: todas as lojas dela enxergam este cadastro. Só CNPJ/CPF válidos são aceitos.</p>
     <fieldset disabled={creation.sending}>
-      <SupplierFields values={pending ? toValues(pending) : values} disabled={Boolean(pending)}
-        onChange={(name, value) => setValues(previous => ({ ...previous, [name]: value }))} />
+      <SupplierFields values={pending ? toValues(pending) : values} disabled={Boolean(pending)} onChange={cepAware(setValues)} />
       {pending && <p className="catalog-hint" role="status">Há um cadastro aguardando confirmação. Confirme o mesmo envio para evitar duplicação.</p>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <button className="primary-button" type="submit">{creation.sending ? 'Cadastrando...'
@@ -98,7 +98,7 @@ function SupplierEditor({ userId, storeId, supplier, canWrite, onSaved, onRefres
     {canWrite && <button className="secondary-button" type="button" disabled={mutation.isPending || refreshing} onClick={onRefresh}>
       {refreshing ? 'Recarregando...' : 'Recarregar cadastro'}</button>}
     <fieldset disabled={disabled || blocked}>
-      <SupplierFields values={values} onChange={(name, value) => setValues(previous => ({ ...previous, [name]: value }))} />
+      <SupplierFields values={values} onChange={cepAware(setValues)} />
       <label className="team-checkbox"><input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} />Fornecedor ativo</label>
       {canWrite && <button className="primary-button" type="submit">{mutation.isPending ? 'Salvando...' : 'Salvar fornecedor'}</button>}
     </fieldset>

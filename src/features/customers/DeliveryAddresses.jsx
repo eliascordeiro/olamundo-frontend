@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { cepAware } from '../../cep'
 import QueryError from '../../components/QueryError'
 import {
   useCreateDeliveryAddress, useDeleteDeliveryAddress, useDeliveryAddresses, useSaveDeliveryAddress,
@@ -55,8 +56,7 @@ function NewAddress({ userId, storeId, customerId }) {
   return <form className="customer-form" aria-label="Cadastrar endereço de entrega" onSubmit={submit}>
     <h4>Novo endereço de entrega</h4>
     <fieldset disabled={creation.sending}>
-      <AddressFields values={shown} disabled={Boolean(pending)}
-        onChange={(name, value) => setValues(previous => ({ ...previous, [name]: value }))} />
+      <AddressFields values={shown} disabled={Boolean(pending)} onChange={cepAware(setValues)} />
       {pending && <p className="catalog-hint" role="status">Há um endereço aguardando confirmação. Confirme o mesmo envio para evitar duplicação.</p>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <button className="primary-button" type="submit">{creation.sending ? 'Cadastrando...'
@@ -88,7 +88,7 @@ function AddressItem({ userId, storeId, customerId, address, onChanged }) {
     return <li><form className="customer-form" aria-label={`Editar endereço ${address.street}`}
       onSubmit={event => { event.preventDefault(); run(() => save.mutateAsync({ ...toPayload(values), id: address.id, version: address.version })) }}>
       <fieldset disabled={busy}>
-        <AddressFields values={values} onChange={(name, value) => setValues(previous => ({ ...previous, [name]: value }))} />
+        <AddressFields values={values} onChange={cepAware(setValues)} />
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         <button className="primary-button" type="submit">{save.isPending ? 'Salvando...' : 'Salvar endereço'}</button>
         <button className="secondary-button" type="button" onClick={() => { setValues(toValues(address)); setError(''); setMode('view') }}>Cancelar</button>

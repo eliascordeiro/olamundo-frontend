@@ -60,6 +60,39 @@ async function openGroups(page, storeId = 'north') {
   await page.getByRole('button', { name: 'Grupos de produtos', exact: true }).click()
 }
 
+test('alterar preços mostra a prévia e aplica com o mesmo requestId; F4 consulta o estoque nas lojas', async ({ page }) => {
+  const api = await setupGroups(page)
+  api.groups = [{ id: 'g1', name: 'SOFA', ncm: null, commission: 0, markup: 0, subgroups: [] }]
+  const applied = []
+  await page.route('**/api/stores/north/price-adjustments**', route => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      return route.fulfill({ json: { products: 2, samples: [{ sku: 'S1', name: 'Sofá', storeName: 'Móveis Norte', oldPrice: 100, newPrice: 110 }] } })
+    }
+    applied.push(request.postDataJSON())
+    return route.fulfill({ json: { products: 2 } })
+  })
+  await page.route('**/api/stores/north/stock-lookup**', route => route.fulfill({ json: [{ sku: 'S1', name: 'Sofá', price: '110.00', total: 5,
+    stores: [{ storeId: 'north', storeName: 'Móveis Norte', quantity: 2 }, { storeId: 'sul', storeName: 'Móveis Sul', quantity: 3 }] }] }))
+  await openGroups(page)
+  await page.getByRole('button', { name: 'Alterar preços' }).click()
+  const form = page.getByRole('form', { name: 'Alterar preços' })
+  await form.getByRole('combobox', { name: 'Grupo', exact: true }).selectOption('g1')
+  await form.getByLabel('Percentual (%)').fill('10')
+  await form.getByRole('button', { name: 'Ver prévia' }).click()
+  await expect(form.getByRole('list', { name: 'Exemplos do reajuste' })).toContainText('R$ 100,00 → R$ 110,00')
+  await form.getByRole('button', { name: 'Aplicar reajuste' }).click()
+  await expect(page.getByText('2 preços alterados.')).toBeVisible()
+  expect(applied[0]).toMatchObject({ groupId: 'g1', percent: '10', allStores: true })
+  expect(applied[0].requestId).toBeTruthy()
+
+  await page.keyboard.press('F4')
+  const dialog = page.getByRole('dialog', { name: 'Estoque nas lojas' })
+  await dialog.getByLabel('Produto (nome ou código)').fill('sofa')
+  await expect(dialog.getByRole('list', { name: 'Saldo por loja' })).toContainText('Móveis Sul: 3')
+  await expect(dialog.getByRole('list', { name: 'Saldo por loja' })).toContainText('5 un.')
+})
+
 test('proprietário cadastra grupo e subgrupo e os edita', async ({ page }) => {
   const api = await setupGroups(page)
   await openGroups(page)

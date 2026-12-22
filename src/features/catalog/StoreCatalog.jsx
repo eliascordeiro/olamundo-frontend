@@ -8,6 +8,7 @@ import { useUnsavedGuard } from '../../components/modalGuard'
 import { useToast } from '../../components/toastContext'
 import OrdersPanel, { priceText } from '../orders/OrdersPanel'
 import { useCreateOrder, useOrderDraft } from '../orders/queries'
+import StockLookup from '../inventory/StockLookup'
 import '../../components/flow.css'
 import Icon from '../../components/Icon'
 import { RetailOverview } from '../retail/RetailPages'
@@ -310,7 +311,10 @@ function SelectedStore({ userId, storeId, section, onSectionChange }) {
   const store = useStore(userId, storeId)
   if (store.isPending) return <p role="status">Verificando acesso à loja...</p>
   if (store.isError) return <QueryError query={store} label="Não foi possível acessar a loja" />
-  return <ProductCatalog userId={userId} store={store.data} section={section} onSectionChange={onSectionChange} />
+  return <>
+    <StockLookup userId={userId} store={store.data} />
+    <ProductCatalog userId={userId} store={store.data} section={section} onSectionChange={onSectionChange} />
+  </>
 }
 
 function NewStoreForm({ userId, onCreated }) {

@@ -5,6 +5,7 @@ import { useUnsavedGuard } from '../../components/modalGuard'
 import { useToast } from '../../components/toastContext'
 import QueryError from '../../components/QueryError'
 import { useCreateGroup, useCreateSubgroup, useProductGroups, useSaveGroup, useSaveSubgroup } from './queries'
+import PriceAdjustment from './PriceAdjustment'
 import '../customers/customers.css'
 import './groups.css'
 
@@ -103,6 +104,7 @@ function EditSubgroupForm({ userId, storeId, group, subgroup, ...rest }) {
 }
 
 const formTitle = ({ kind, group, subgroup }) => ({
+  prices: 'Alterar preços',
   newGroup: 'Novo grupo',
   editGroup: `Editar ${group?.name}`,
   newSubgroup: `Novo subgrupo em ${group?.name}`,
@@ -122,9 +124,13 @@ export default function GroupsPanel({ userId, store }) {
   return <section className="customers-workspace" aria-label={`Grupos de produtos de ${store.name}`}>
     <div className="catalog-heading"><div><span className="section-eyebrow">COMO OS PRODUTOS SÃO ORGANIZADOS</span><h2>Grupos de produtos</h2>
       <p>Grupos e subgrupos da empresa, compartilhados por todas as lojas dela. Todos consultam; proprietário e gerente cadastram e editam.
-        Comissões e descontos ficam guardados para as vendas, que ainda não os utilizam.</p></div>
+        Os descontos de pauta e flexível valem nas vendas.</p></div>
       <span className="team-icon"><Icon name="tag" size={28} /></span></div>
-    {canWrite && <button type="button" className="primary-button" onClick={() => setForm({ kind: 'newGroup' })}>Novo grupo</button>}
+    {canWrite && <div className="flow-actions flow-batch">
+      <button type="button" className="primary-button" onClick={() => setForm({ kind: 'newGroup' })}>Novo grupo</button>
+      <button type="button" className="secondary-button" disabled={!groups.data?.length}
+        onClick={() => setForm({ kind: 'prices' })}>Alterar preços</button>
+    </div>}
     {groups.isPending ? <p role="status">Carregando grupos...</p>
       : groups.isError ? <QueryError query={groups} label="Não foi possível carregar os grupos" />
         : groups.data.length === 0 ? <p className="flow-empty">Nenhum grupo cadastrado.</p>
@@ -148,6 +154,8 @@ export default function GroupsPanel({ userId, store }) {
               </li>)}</ul>}
           </li>)}</ul>}
     {form && <Modal title={formTitle(form)} onClose={() => setForm(null)}>
+    {form.kind === 'prices' && <PriceAdjustment userId={userId} store={store} groups={groups.data ?? []}
+      onDone={message => finish(message)()} />}
     {form.kind === 'newGroup' && <NewGroupForm {...common} onDone={finish('Grupo cadastrado.')} />}
     {form.kind === 'editGroup' && <EditGroupForm key={form.group.id + form.group.version} {...common} group={form.group} onDone={finish('Grupo atualizado.')} />}
     {form.kind === 'newSubgroup' && <NewSubgroupForm {...common} group={form.group} onDone={finish('Subgrupo cadastrado.')} />}

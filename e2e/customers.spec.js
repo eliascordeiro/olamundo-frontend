@@ -102,6 +102,19 @@ test('lista paginada e busca no servidor com CPF formatado', async ({ page }) =>
   await expect(page.getByText('Nenhum cliente encontrado para esta busca.')).toBeVisible()
 })
 
+test('CEP completo preenche o endereço do cliente', async ({ page }) => {
+  await page.route('https://viacep.com.br/ws/83700000/json/', route => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { logradouro: 'Rua das Flores', bairro: 'Centro', localidade: 'Araucária', uf: 'PR', ibge: '4101804' } }))
+  await setupCustomers(page)
+  await openCustomers(page)
+  await page.getByRole('button', { name: '+ Novo cliente', exact: true }).click()
+  const form = page.getByRole('form', { name: 'Cadastrar cliente' })
+  await form.getByLabel('CEP', { exact: true }).fill('83700-000')
+  await expect(form.getByLabel('Cidade', { exact: true })).toHaveValue('Araucária')
+  await expect(form.getByLabel('Bairro', { exact: true })).toHaveValue('Centro')
+})
+
 test('qualquer membro cadastra cliente; campos vazios viram nulos e o CSRF é enviado', async ({ page }) => {
   const api = await setupCustomers(page)
   await openCustomers(page, 'south')

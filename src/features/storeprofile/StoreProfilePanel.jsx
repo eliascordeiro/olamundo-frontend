@@ -6,6 +6,7 @@ import { FlowField, FlowFooter } from '../../components/flow'
 import { useSaveStoreProfile, useStoreProfile } from './queries'
 import '../payments/payments.css'
 import '../customers/customers.css'
+import { cepAware } from '../../cep'
 
 const fields = ['legalName', 'cnpj', 'stateRegistration', 'phone', 'whatsapp', 'email', 'zip', 'street', 'number',
   'complement', 'neighborhood', 'city', 'state']
@@ -17,7 +18,7 @@ function ProfileForm({ userId, store, profile, canWrite }) {
   const notify = useToast()
   const [values, setValues] = useState(() => toValues(profile))
   const [error, setError] = useState('')
-  const set = (name, value) => setValues(previous => ({ ...previous, [name]: value }))
+  const set = cepAware(setValues)
   const input = (name, label, props = {}) => <FlowField label={label}>
     <input value={values[name]} disabled={!canWrite} onChange={event => set(name, event.target.value)} {...props} /></FlowField>
 

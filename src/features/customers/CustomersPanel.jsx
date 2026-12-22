@@ -9,6 +9,7 @@ import { useCreateCustomer, useCustomer, useCustomers, useSaveCustomer } from '.
 import { formatDocument } from './format'
 import DeliveryAddresses from './DeliveryAddresses'
 import './customers.css'
+import { cepAware } from '../../cep'
 
 const fields = [
   ['name', 'Nome do cliente', { required: true, minLength: 2, maxLength: 120 }],
@@ -75,8 +76,7 @@ function NewCustomer({ userId, storeId, onCreated }) {
   return <form className="customer-form" aria-label="Cadastrar cliente" onSubmit={submit}>
     <p className="catalog-hint">O cliente é da empresa: todas as lojas dela enxergam este cadastro. Só CPF/CNPJ válidos são aceitos.</p>
     <fieldset disabled={creation.sending}>
-      <CustomerFields values={shown} disabled={Boolean(pending)}
-        onChange={(name, value) => setValues(previous => ({ ...previous, [name]: value }))} />
+      <CustomerFields values={shown} disabled={Boolean(pending)} onChange={cepAware(setValues)} />
       {pending && <p className="catalog-hint" role="status">Há um cadastro aguardando confirmação. Confirme o mesmo envio para evitar duplicação.</p>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="flow-footer"><span />
@@ -113,7 +113,7 @@ function CustomerEditor({ userId, storeId, customer, onSaved, onRefresh, refresh
     <button className="secondary-button" type="button" disabled={disabled} onClick={onRefresh}>
       {refreshing ? 'Recarregando...' : 'Recarregar cadastro'}</button>
     <fieldset disabled={disabled || blocked}>
-      <CustomerFields values={values} onChange={(name, value) => setValues(previous => ({ ...previous, [name]: value }))} />
+      <CustomerFields values={values} onChange={cepAware(setValues)} />
       <button className="primary-button" type="submit">{mutation.isPending ? 'Salvando...' : 'Salvar cliente'}</button>
     </fieldset>
   </form>

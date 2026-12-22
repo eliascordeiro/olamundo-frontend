@@ -217,7 +217,8 @@ function Workspace({ user }) {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }
 
-  // Atalhos globais: Ctrl+K (ir para tela), F2 (buscar produto), F9 (salvar rascunho), / (busca da tela) e ? (ajuda).
+  // Atalhos globais: Ctrl+K (ir para tela), F2 (buscar produto), F4 (estoque nas lojas), F9 (salvar rascunho),
+  // / (busca da tela) e ? (ajuda).
   useEffect(() => {
     function focusProductSearch() {
       const find = () => document.querySelector('[data-hotkey-target="product-search"]')
@@ -242,6 +243,11 @@ function Workspace({ user }) {
       }
       if (modalOpen) return
       if (event.key === 'F2') { event.preventDefault(); focusProductSearch(); return }
+      if (event.key === 'F4' && !event.altKey && !event.ctrlKey) {
+        const button = document.querySelector('[data-hotkey="stock-lookup"]')
+        if (button) { event.preventDefault(); button.click() }
+        return
+      }
       if (event.key === 'F9') {
         const button = document.querySelector('[data-hotkey="save-draft"]')
         if (button && !button.disabled) { event.preventDefault(); button.click() }
