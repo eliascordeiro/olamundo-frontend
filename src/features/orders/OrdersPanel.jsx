@@ -7,6 +7,7 @@ import { useCustomers } from '../customers/queries'
 import PaymentsSection from '../payments/PaymentsSection'
 import DeliverySection from '../deliveries/DeliverySection'
 import SalePrint from './SalePrint'
+import { discountExcess, lineLimit } from './discount'
 import { useCancelOrder, useConfirmOrder, useOrder, useOrders, useSellers } from './queries'
 import './orders.css'
 
@@ -44,12 +45,13 @@ function OrderDetail({ userId, store, orderId }) {
   if (order.isPending) return <p role="status">Carregando venda...</p>
   if (order.isError) return <QueryError query={order} label="Não foi possível consultar a venda" />
   const { summary, items } = order.data
+  const excess = Number(summary.discountExcess) > 0
 
   async function confirm() {
     if (confirmation.sending || cancellation.pendingOperation) return
     setError('')
     try {
-      await confirmation.mutateAsync()
+      await confirmation.mutateAsync(excess ? { authorizeDiscount: true } : {})
       setArmed(false)
     } catch (err) { setError(err.message) }
   }
@@ -99,6 +101,10 @@ function OrderDetail({ userId, store, orderId }) {
     {summary.status === 'CONFIRMED' && <p role="status">
       Estoque baixado. Confirmado em {date.format(new Date(summary.confirmedAt))} por {summary.confirmedBy}.
     </p>}
+    {summary.discountAuthorizedBy && <p className="flow-hint">Desconto acima do limite autorizado por {summary.discountAuthorizedBy}.</p>}
+    {excess && summary.status === 'DRAFT' && <p role="alert" className="alert alert-error">
+      Desconto {money(summary.discountExcess)} acima do limite. {canWrite
+        ? 'A confirmação registra você como quem autorizou.' : 'Peça a autorização do gerente.'}</p>}
     {summary.status === 'CANCELLED' && <div role="status">
       <p>Cancelado em {date.format(new Date(summary.cancelledAt))} por {summary.cancelledBy}.</p>
       <p>Motivo: {summary.cancellationReason}</p>
@@ -113,7 +119,7 @@ function OrderDetail({ userId, store, orderId }) {
       {!armed ? <button type="button" className="primary-button" onClick={() => setArmed(true)}>Confirmar venda</button>
         : <div className="order-actions">
           <button type="button" className="primary-button" disabled={confirmation.sending} onClick={confirm}>
-            {confirmation.sending ? 'Confirmando venda...' : 'Confirmar e baixar estoque'}
+            {confirmation.sending ? 'Confirmando venda...' : excess ? 'Autorizar desconto e baixar estoque' : 'Confirmar e baixar estoque'}
           </button>
           <button type="button" className="secondary-button" disabled={confirmation.sending}
             onClick={() => setArmed(false)}>Voltar sem confirmar</button>
@@ -188,16 +194,24 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
     draft.setItems(previous => existing
       ? previous.map(item => item.productId === product.id
         ? { ...item, quantity: String(Math.min(Number(item.quantity) + 1 || 1, 2147483647)) } : item)
-      : [...previous, { productId: product.id, name: product.name, sku: product.sku, price: priceText(product.price), quantity: '1' }])
+      : [...previous, { productId: product.id, name: product.name, sku: product.sku, price: priceText(product.price),
+        rule: product.discountRule, quantity: '1' }])
     setProductSearch('')
   }
 
   const quantityOk = quantity => /^[1-9]\d{0,9}$/.test(quantity)
-  const estimate = draft.items.reduce((sum, item) => {
-    if (item.price == null || !quantityOk(item.quantity)) return sum
-    const line = toCents(item.price) * BigInt(item.quantity) - (MONEY_PATTERN.test(normalizeMoney(item.discount ?? '')) ? toCents(item.discount) : 0n)
-    return sum + line
-  }, 0n) + (MONEY_PATTERN.test(normalizeMoney(freight)) ? toCents(freight) : 0n)
+  const moneyOk = value => MONEY_PATTERN.test(normalizeMoney(value ?? ''))
+  const pricedLines = draft.items.map(item => {
+    if (item.price == null || !quantityOk(item.quantity)) return { item, gross: null, limit: null, discountCents: 0n }
+    const gross = toCents(item.price) * BigInt(item.quantity)
+    const limit = lineLimit(item.rule, gross)
+    const typed = item.discount?.trim()
+    const discountCents = typed ? (moneyOk(typed) ? toCents(typed) : 0n) : limit?.pauta ? limit.cents : 0n
+    return { item, gross, limit, discountCents }
+  })
+  const estimate = pricedLines.reduce((sum, line) => line.gross == null ? sum : sum + line.gross - line.discountCents, 0n)
+    + (moneyOk(freight) ? toCents(freight) : 0n)
+  const overLimit = discountExcess(pricedLines)
 
   async function save(event) {
     event.preventDefault()
@@ -265,13 +279,15 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
           isAdded={product => draft.items.some(item => item.productId === product.id)} />
         <ItemsHeader count={draft.items.length} />
         {draft.items.length === 0 ? <EmptyItems>Busque um produto acima ou use o catálogo para montar a venda.</EmptyItems>
-          : <ul className="flow-items" aria-label="Itens da venda">{draft.items.map(item => <li key={item.productId} className="flow-item with-cost">
+          : <ul className="flow-items" aria-label="Itens da venda">{pricedLines.map(({ item, limit }) => <li key={item.productId} className="flow-item with-cost">
             <div className="flow-info"><strong>{item.name}</strong>
               <span>SKU: {item.sku}{item.price != null && ` · ${money(item.price)}`}</span>
               {item.price != null && quantityOk(item.quantity)
-                && <span className="flow-subtotal">Subtotal: {money(centsText(toCents(item.price) * BigInt(item.quantity)))}</span>}</div>
+                && <span className="flow-subtotal">Subtotal: {money(centsText(toCents(item.price) * BigInt(item.quantity)))}</span>}
+              {limit && <span>{limit.pauta ? `Desconto de pauta: ${money(centsText(limit.cents))} (automático)`
+                : `Desconto até ${money(centsText(limit.cents))}`}</span>}</div>
             <label className="flow-cost"><span>Desconto em {item.name} (R$)</span>
-              <input inputMode="decimal" maxLength={13} placeholder="Opcional" value={item.discount ?? ''}
+              <input inputMode="decimal" maxLength={13} placeholder={limit?.pauta ? 'Automático' : 'Opcional'} value={item.discount ?? ''}
                 onChange={event => draft.setItems(previous => previous.map(line => line.productId === item.productId
                   ? { ...line, discount: event.target.value } : line))} /></label>
             <QtyStepper name={item.name} value={item.quantity}
@@ -293,6 +309,8 @@ export default function OrdersPanel({ userId, store, draft, creation, selectedId
         Não recarregue; se já recarregou após uma falha, confira a lista de vendas antes de criar outro.
       </p>}
       {error && <div role="alert" className="alert alert-error">{error}</div>}
+      {overLimit > 0n && <p className="alert alert-error" role="status">
+        Desconto {money(centsText(overLimit))} acima do limite: a confirmação exigirá autorização do gerente.</p>}
       <div className="flow-footer">
         <p className="flow-total" role="status">Total estimado: <strong>{draft.items.length > 0 ? money(centsText(estimate)) : 'R$ 0,00'}</strong></p>
         <button type="submit" className="primary-button" data-hotkey="save-draft" title="Atalho: F9"

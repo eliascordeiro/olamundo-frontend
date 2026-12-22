@@ -51,6 +51,27 @@ async function confirm(page) {
 
 const writes = api => api.calls.filter(call => call.method === 'POST' && /\/orders(?:\/[^/]+\/confirm)?$/.test(call.path))
 
+test('desconto de pauta entra no total, excesso é avisado e a confirmação envia a autorização', async ({ page }) => {
+  const api = await setup(page)
+  api.products.north[1].discountRule = { pautaPercent: 10, flexiblePercent: 0 }
+  await add(page, 'Outro Norte')
+  await orders(page)
+  await expect(page.getByText('Desconto de pauta: R$ 1,99 (automático)')).toBeVisible()
+  await expect(page.getByText('Total estimado:')).toContainText('R$ 17,91')
+  const discount = page.getByLabel('Desconto em Outro Norte (R$)')
+  await discount.fill('2,99')
+  await expect(page.getByText('Desconto R$ 1,00 acima do limite')).toBeVisible()
+  await discount.fill('')
+  await save(page)
+  expect(writes(api)[0].body.items[0]).not.toHaveProperty('discount')
+  api.orders.north[0].summary.discountExcess = '1.00'
+  await page.getByRole('button', { name: 'Atualizar venda', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar venda', exact: true }).click()
+  await page.getByRole('button', { name: 'Autorizar desconto e baixar estoque' }).click()
+  await expect(page.getByText('Situação:', { exact: false })).toContainText('Confirmado')
+  expect(writes(api)[1].body).toEqual({ authorizeDiscount: true })
+})
+
 test('gerente cria rascunho com valores do servidor e confirma baixando estoque', async ({ page }) => {
   const api = await setup(page, 'MANAGER')
   await viewStock(page, 'Produto Norte')

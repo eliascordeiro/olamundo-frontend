@@ -94,7 +94,7 @@ export function useConfirmOrder(userId, storeId, orderId) {
   const sending = useIsMutating({ mutationKey }) > 0
   const mutation = useMutation({
     mutationKey,
-    mutationFn: () => confirmOrder(storeId, orderId),
+    mutationFn: (body) => confirmOrder(storeId, orderId, body),
     onSuccess: (order) => updateOrder(client, userId, storeId, orderId, order),
   })
   return { ...mutation, sending }

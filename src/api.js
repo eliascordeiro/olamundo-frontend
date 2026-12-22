@@ -104,8 +104,8 @@ export const getOrders = (storeId, { page = 0, size = 20, status = '', q = '', s
 export const getOrder = (storeId, orderId, { signal } = {}) =>
   request(`${ordersPath(storeId)}/${encodeURIComponent(orderId)}`, { signal })
 export const createOrder = (storeId, order) => post(ordersPath(storeId), order)
-export const confirmOrder = (storeId, orderId) =>
-  post(`${ordersPath(storeId)}/${encodeURIComponent(orderId)}/confirm`, {})
+export const confirmOrder = (storeId, orderId, body = {}) =>
+  post(`${ordersPath(storeId)}/${encodeURIComponent(orderId)}/confirm`, body)
 export const cancelOrder = (storeId, orderId, cancellation) =>
   post(`${ordersPath(storeId)}/${encodeURIComponent(orderId)}/cancel`, cancellation)
 
