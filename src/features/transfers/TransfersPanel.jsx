@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon'
+import PrintDocument, { Signatures } from '../../components/PrintDocument'
 import { EmptyItems, FlowFooter, ItemsHeader, ProductSearch, QtyStepper, RemoveButton, StatusBadge } from '../../components/flow'
 import Modal from '../../components/Modal'
 import { useUnsavedGuard } from '../../components/modalGuard'
@@ -115,6 +116,8 @@ function Detail({ userId, store, id, onCancelled }) {
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  const [printing, setPrinting] = useState(false)
+  const closePrint = useCallback(() => setPrinting(false), [])
 
   async function cancel(event) {
     event.preventDefault()
@@ -149,6 +152,18 @@ function Detail({ userId, store, id, onCancelled }) {
     <ul className="flow-items" aria-label="Itens da transferência">{transfer.lines.map(line => <li key={line.lineNo} className="flow-line">
       <div className="flow-info"><strong>{line.productName}</strong><span>{line.sku}</span></div>
       <b>{line.quantity} un.</b></li>)}</ul>
+    <button type="button" className="secondary-button" style={{ marginTop: 16, marginRight: 8 }} onClick={() => setPrinting(true)}>Imprimir transferência</button>
+    {printing && <PrintDocument userId={userId} store={store} title={`Transferência nº ${transfer.number}`} onDone={closePrint}>
+      <section className="print-sheet">
+        <h2>{transfer.fromStoreName} → {transfer.toStoreName}</h2>
+        <p>Data: {isoDate(transfer.transferDate)} · {statusNames[transfer.status]}</p>
+        {transfer.notes && <p className="print-note">Observação: {transfer.notes}</p>}
+        <table><thead><tr><th>Código</th><th>Produto</th><th>Qtde</th><th>Conferido</th></tr></thead>
+          <tbody>{transfer.lines.map(line => <tr key={line.lineNo}><td>{line.sku}</td><td>{line.productName}</td>
+            <td>{line.quantity}</td><td /></tr>)}</tbody></table>
+        <Signatures labels={['Expedido por', 'Transportado por', 'Recebido por']} />
+      </section>
+    </PrintDocument>}
     {transfer.status === 'POSTED' && !asking && <button type="button" className="secondary-button" style={{ marginTop: 16 }} onClick={() => setAsking(true)}>Cancelar transferência</button>}
     {asking && <form onSubmit={cancel} aria-label="Cancelar transferência" className="flow-cancel-box">
       <p className="flow-hint">O estoque volta para a origem. Só é possível se o destino ainda tiver as unidades; o custo médio do destino não é revertido.</p>

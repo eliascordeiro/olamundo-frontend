@@ -101,6 +101,9 @@
 .flow-due { position: relative; }
 .flow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .flow-actions button { margin: 0; min-height: 44px; }
+.flow-batch { margin: 0 0 12px; }
+.flow-select { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.flow-select input { width: 18px; height: 18px; flex: none; }
 .flow-card-extra { grid-column: 1 / -1; }
 .flow-pay { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--b-dce3dd); }
 .flow-pay .flow-field { flex: 1 1 180px; }

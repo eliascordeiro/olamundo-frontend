@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { FlowField, FlowToolbar } from '../../components/flow'
+import PrintDocument from '../../components/PrintDocument'
 import QueryError from '../../components/QueryError'
 import { useToast } from '../../components/toastContext'
 import { fromCents, isoDate, money, serverCents } from '../payments/format'
@@ -145,6 +146,8 @@ export default function ReportsPanel({ userId, store }) {
   const [salespersonId, setSalespersonId] = useState('')
   const [from, setFrom] = useState(monthStart)
   const [to, setTo] = useState(() => zoneDay(new Date()))
+  const [printing, setPrinting] = useState(false)
+  const closePrint = useCallback(() => setPrinting(false), [])
   const isReport = kind !== 'rates'
   const bySeller = kind === 'commission-detail' || kind === 'commission-by-group'
   const sellers = useSellers(userId, store.id, canRead && bySeller)
@@ -182,6 +185,15 @@ export default function ReportsPanel({ userId, store }) {
         : report.isPending ? <p role="status">Carregando relatório...</p>
           : report.isError ? <QueryError query={report} label="Não foi possível carregar o relatório" />
             : report.data.length === 0 ? <p className="flow-empty">Nenhuma venda confirmada neste período.</p>
-              : <Report rows={report.data} />}
+              : <>
+                <div className="flow-actions flow-batch">
+                  <button type="button" className="secondary-button" onClick={() => setPrinting(true)}>Imprimir relatório</button>
+                </div>
+                <Report rows={report.data} />
+                {printing && <PrintDocument userId={userId} store={store} title={kinds[kind]} onDone={closePrint}>
+                  <p className="print-note">Período: {isoDate(from)} a {isoDate(to)}</p>
+                  <Report rows={report.data} />
+                </PrintDocument>}
+              </>}
   </section>
 }

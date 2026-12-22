@@ -91,6 +91,27 @@ test('lista de entregas filtra por situacao e da baixa; colaborador so consulta'
   await expect(page.getByText('Retirada na loja / sem endereço')).toBeVisible()
 })
 
+test('romaneio imprime cliente, telefone e produtos das entregas marcadas e a baixa em lote envia cada uma', async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => { window.printed = true } })
+  const api = await setup(page)
+  const delivery = (orderId, name, street) => ({ orderId, status: 'SCHEDULED', scheduledDate: '2030-03-10', street, number: '1',
+    assemblyStatus: 'NONE', version: 0, customerName: name, orderTotal: '100.00' })
+  api.orderDeliveries = { 'o-1': delivery('o-1', 'Maria Cliente', 'Rua A'), 'o-2': delivery('o-2', 'João Cliente', 'Rua B') }
+  await page.getByRole('button', { name: 'Entregas', exact: true }).click()
+  await page.getByRole('button', { name: 'Marcar todas' }).click()
+  await page.getByRole('button', { name: 'Imprimir romaneio (2)' }).click()
+  await expect.poll(() => page.evaluate(() => window.printed)).toBe(true)
+  const sheets = page.locator('.print-doc-root')
+  await page.emulateMedia({ media: 'print' })
+  await expect(sheets).toBeVisible()
+  await expect(sheets).toContainText('41 99999-0000')
+  await expect(sheets).toContainText('Outro Norte')
+  await expect(sheets).toContainText('Rua B, 1')
+  await page.emulateMedia({ media: 'screen' })
+  await page.getByRole('button', { name: 'Dar baixa nas marcadas (2)' }).click()
+  await expect.poll(() => api.calls.filter(call => call.path.endsWith('/delivery/deliver')).length).toBe(2)
+})
+
 test('colaborador consulta entregas sem botoes de baixa', async ({ page }) => {
   const api = await setup(page, 'STAFF')
   api.orderDeliveries = { 'order-cccc-3333': { orderId: 'order-cccc-3333', status: 'SCHEDULED', scheduledDate: '2030-03-10',

@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { getDispatchSheets } from '../../api'
 import Icon from '../../components/Icon'
+import PrintDocument from '../../components/PrintDocument'
 import QueryError from '../../components/QueryError'
 import { useToast } from '../../components/toastContext'
 import { FlowField, FlowToolbar, StatusBadge } from '../../components/flow'
+import { ServiceSheets } from '../deliveries/DispatchDocuments'
 import { useAssemblers } from '../deliveries/queries'
 import { isoDate, money } from '../payments/format'
 import ServicesConfig from './ServicesConfig'
@@ -15,7 +18,7 @@ import './services.css'
 const statusNames = { OPEN: 'Em aberto', DONE: 'Concluído', CANCELLED: 'Cancelado' }
 const today = () => new Date().toLocaleDateString('sv-SE')
 
-function JobRow({ userId, store, job, providers, canWrite }) {
+function JobRow({ userId, store, job, providers, canWrite, selected, onToggle }) {
   const assign = useAssignService(userId, store.id)
   const complete = useCompleteService(userId, store.id)
   const cancel = useCancelService(userId, store.id)
@@ -42,6 +45,8 @@ function JobRow({ userId, store, job, providers, canWrite }) {
     <span className="flow-number"><b>#{job.orderNumber}</b><small>Venda</small></span>
     <div className="flow-info">
       <strong>{job.typeName} · {job.productName}<StatusBadge negative={job.status === 'CANCELLED'}>{statusNames[job.status]}</StatusBadge></strong>
+      {job.status !== 'CANCELLED' && <label className="flow-select"><input type="checkbox" checked={selected} onChange={onToggle}
+        aria-label={`Selecionar ${label} da venda ${job.orderNumber}`} /> <span>Imprimir</span></label>}
       <span>{job.quantity} un · {job.customerName ?? 'Consumidor final'} · SKU {job.sku}</span>
       <span>{job.providerName ? `Prestador: ${job.providerName}` : 'Sem prestador'}{job.scheduledDate && ` · agendado para ${isoDate(job.scheduledDate)}`}</span>
       {job.status === 'DONE' && <span className="flow-money">Base {money(job.baseAmount)} · comissão {job.commissionRate}% = {money(job.commissionAmount)}</span>}
@@ -93,6 +98,30 @@ function Jobs({ userId, store, canWrite }) {
   const assemblers = useAssemblers(userId, store.id)
   const providers = (assemblers.data ?? []).filter(item => item.active)
   const jobs = useServices(userId, store.id, { status, typeId, providerId, q, page })
+  const [selected, setSelected] = useState([])
+  const [groups, setGroups] = useState(null)
+  const [printing, setPrinting] = useState(false)
+  const [error, setError] = useState('')
+  const chosen = (jobs.data?.content ?? []).filter(job => selected.includes(job.id))
+  const closePrint = useCallback(() => setGroups(null), [])
+
+  // Uma folha por venda e prestador, como a ordem de montagem do legado.
+  async function print() {
+    setError('')
+    setPrinting(true)
+    try {
+      const sheets = await getDispatchSheets(store.id, [...new Set(chosen.map(job => job.orderId))])
+      const byKey = new Map()
+      for (const job of chosen) {
+        const key = `${job.orderId}|${job.providerName ?? ''}`
+        if (!byKey.has(key)) byKey.set(key, { sheet: sheets.find(sheet => sheet.orderId === job.orderId), providerName: job.providerName, jobs: [] })
+        byKey.get(key).jobs.push(job)
+      }
+      setGroups([...byKey.values()].filter(group => group.sheet)
+        .sort((a, b) => (a.providerName ?? '').localeCompare(b.providerName ?? '') || a.sheet.orderNumber - b.sheet.orderNumber))
+    } catch (err) { setError(err.message) }
+    finally { setPrinting(false) }
+  }
 
   useEffect(() => {
     const next = search.trim()
@@ -113,11 +142,20 @@ function Jobs({ userId, store, canWrite }) {
       <FlowField label="Buscar"><input type="search" maxLength={60} value={search} placeholder="Produto, cliente ou nº da venda"
         onChange={event => setSearch(event.target.value)} /></FlowField>
     </FlowToolbar>
+    {(jobs.data?.content.length ?? 0) > 0 && <div className="flow-actions flow-batch">
+      <button type="button" className="secondary-button" disabled={printing || chosen.length === 0} onClick={print}>
+        Imprimir ordem de serviço ({chosen.length})</button>
+    </div>}
+    {error && <div className="alert alert-error" role="alert">{error}</div>}
+    {groups && <PrintDocument userId={userId} store={store} title="Ordem de serviço" onDone={closePrint}>
+      <ServiceSheets groups={groups} /></PrintDocument>}
     {jobs.isPending ? <p role="status">Carregando serviços...</p>
       : jobs.isError && !jobs.data ? <QueryError query={jobs} label="Não foi possível carregar os serviços" />
         : jobs.data.content.length === 0 ? <p className="flow-empty">Nenhum serviço nesta página.</p>
           : <ul className="flow-cards" aria-label="Serviços">{jobs.data.content.map(job =>
-            <JobRow key={`${job.id}-${job.version}`} userId={userId} store={store} job={job} providers={providers} canWrite={canWrite} />)}</ul>}
+            <JobRow key={`${job.id}-${job.version}`} userId={userId} store={store} job={job} providers={providers} canWrite={canWrite}
+              selected={selected.includes(job.id)} onToggle={() => setSelected(previous => previous.includes(job.id)
+                ? previous.filter(id => id !== job.id) : [...previous, job.id])} />)}</ul>}
     <nav className="catalog-pagination" aria-label="Páginas dos serviços">
       <button type="button" className="secondary-button" disabled={page === 0 || jobs.isFetching} onClick={() => setPage(value => value - 1)}>Página anterior</button>
       <span>Página {page + 1}</span>

@@ -392,6 +392,13 @@ export async function mockQueryApi(page, { user = null } = {}) {
     }
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/assemblers$/.test(path)) return respond(200, state.assemblers)
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/customers\/[^/]+\/delivery-addresses$/.test(path)) return respond(200, state.addresses)
+    if (method === 'GET' && /^\/api\/stores\/[^/]+\/dispatch-sheets$/.test(path)) {
+      return respond(200, url.searchParams.getAll('orderId').map((orderId, index) => ({ orderId, orderNumber: index + 1,
+        items: [{ productId: 'two', sku: 'P2', productName: 'Outro Norte', quantity: 1, exitStoreName: null }],
+        customerName: state.orderDeliveries[orderId]?.customerName ?? null, mobile: '41 99999-0000', phone: null,
+        street: state.orderDeliveries[orderId]?.street ?? null, number: state.orderDeliveries[orderId]?.number ?? null,
+        scheduledDate: state.orderDeliveries[orderId]?.scheduledDate ?? null, notes: null })))
+    }
     if (method === 'GET' && /^\/api\/stores\/[^/]+\/deliveries$/.test(path)) {
       const status = url.searchParams.get('status')
       return respond(200, slice(Object.values(state.orderDeliveries).filter(item => !status || item.status === status)))
